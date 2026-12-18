@@ -1,0 +1,102 @@
+# Rime schema
+# encoding: utf-8
+
+schema:
+  schema_id: tangut_ime
+  name: 西夏文综合
+  version: "2026.12.17"
+  description: |
+    字母打笔画：h横 s竖 p撇 d点 n捺 t提，折笔各有其键，或打 z；x 代任意一笔，一个码里用一次。例：pppn
+    数字打四角号码（六位）或《夏汉字典》编号（四位）。例：218420、2344
+    u 开头打 Unicode 码位。例：u17f07
+    笔画码用数字键选字；数字码、u 码用空格、上下键、Ctrl+数字或小键盘选字。
+
+switches:
+  - name: ascii_mode
+    reset: 0
+    states: [ 西夏, 西文 ]
+
+engine:
+  processors:
+    - ascii_composer
+    - recognizer
+    - key_binder
+    - speller
+    - selector
+    - navigator
+    - express_editor
+  segmentors:
+    - ascii_segmentor
+    - matcher
+    - abc_segmentor
+    - fallback_segmentor
+  translators:
+    - table_translator
+    - table_translator@number
+    - table_translator@codepoint
+  filters:
+    - uniquifier
+
+speller:
+  alphabet: zyxwvutsrqponmlkjihgfedcba
+  max_code_length: 30
+  algebra:
+    - derive/^([hspdntefgyijklmwov]{0})[efgyijklmwov]([hspdntefgyijklmwov]*)$/$1z$2/
+    - derive/^([hspdntefgyijklmwov]{1})[efgyijklmwov]([hspdntefgyijklmwov]*)$/$1z$2/
+    - derive/^([hspdntefgyijklmwov]{2})[efgyijklmwov]([hspdntefgyijklmwov]*)$/$1z$2/
+    - derive/^([hspdntefgyijklmwov]{3})[efgyijklmwov]([hspdntefgyijklmwov]*)$/$1z$2/
+    - derive/^([hspdntefgyijklmwov]{4})[efgyijklmwov]([hspdntefgyijklmwov]*)$/$1z$2/
+    - derive/^([hspdntefgyijklmwov]{5})[efgyijklmwov]([hspdntefgyijklmwov]*)$/$1z$2/
+    - derive/^([hspdntefgyijklmwov]{6})[efgyijklmwov]([hspdntefgyijklmwov]*)$/$1z$2/
+    - derive/^([hspdntefgyijklmwov]{7})[efgyijklmwov]([hspdntefgyijklmwov]*)$/$1z$2/
+    - derive/^([hspdntefgyijklmwov]{8})[efgyijklmwov]([hspdntefgyijklmwov]*)$/$1z$2/
+    - derive/^([hspdntefgyijklmwov]{9})[efgyijklmwov]([hspdntefgyijklmwov]*)$/$1z$2/
+    - derive/^([hspdntefgyijklmwov]{10})[efgyijklmwov]([hspdntefgyijklmwov]*)$/$1z$2/
+    - derive/^([hspdntefgyijklmwov]{11})[efgyijklmwov]([hspdntefgyijklmwov]*)$/$1z$2/
+    - derive/[efgyijklmwov]/z/
+    - derive/^([hspdntefgyijklmwovz]{0})[hspdntefgyijklmwov]([hspdntefgyijklmwovz]*)$/$1x$2/
+    - derive/^([hspdntefgyijklmwovz]{1})[hspdntefgyijklmwov]([hspdntefgyijklmwovz]*)$/$1x$2/
+    - derive/^([hspdntefgyijklmwovz]{2})[hspdntefgyijklmwov]([hspdntefgyijklmwovz]*)$/$1x$2/
+    - derive/^([hspdntefgyijklmwovz]{3})[hspdntefgyijklmwov]([hspdntefgyijklmwovz]*)$/$1x$2/
+    - derive/^([hspdntefgyijklmwovz]{4})[hspdntefgyijklmwov]([hspdntefgyijklmwovz]*)$/$1x$2/
+    - derive/^([hspdntefgyijklmwovz]{5})[hspdntefgyijklmwov]([hspdntefgyijklmwovz]*)$/$1x$2/
+    - derive/^([hspdntefgyijklmwovz]{6})[hspdntefgyijklmwov]([hspdntefgyijklmwovz]*)$/$1x$2/
+    - derive/^([hspdntefgyijklmwovz]{7})[hspdntefgyijklmwov]([hspdntefgyijklmwovz]*)$/$1x$2/
+    - derive/^([hspdntefgyijklmwovz]{8})[hspdntefgyijklmwov]([hspdntefgyijklmwovz]*)$/$1x$2/
+    - derive/^([hspdntefgyijklmwovz]{9})[hspdntefgyijklmwov]([hspdntefgyijklmwovz]*)$/$1x$2/
+    - derive/^([hspdntefgyijklmwovz]{10})[hspdntefgyijklmwov]([hspdntefgyijklmwovz]*)$/$1x$2/
+    - derive/^([hspdntefgyijklmwovz]{11})[hspdntefgyijklmwov]([hspdntefgyijklmwovz]*)$/$1x$2/
+
+translator:
+  dictionary: tangut_ime
+  enable_completion: true
+  enable_sentence: false
+  enable_encoder: false
+  enable_user_dict: false
+
+number:
+  tag: number
+  dictionary: tangut_ime
+  enable_completion: true
+  enable_sentence: false
+  enable_user_dict: false
+
+codepoint:
+  tag: codepoint
+  dictionary: tangut_ime
+  enable_completion: true
+  enable_sentence: false
+  enable_user_dict: false
+
+recognizer:
+  patterns:
+    number: "^[0-9]{1,6}$"
+    codepoint: "^u[0-9a-f]{0,5}$"
+
+key_binder:
+  bindings:
+    - { when: has_menu, accept: minus, send: Page_Up }
+    - { when: has_menu, accept: equal, send: Page_Down }
+
+menu:
+  page_size: 9

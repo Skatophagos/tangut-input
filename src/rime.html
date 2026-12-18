@@ -1,0 +1,13 @@
+<style>
+.lz{border-top:2px solid var(--red);padding-block:20px 26px}.lz h2{font-size:22px;margin:0 0 6px}.lz>p{max-width:72ch;margin:0 0 12px}.lz label{cursor:pointer}.lz p a{color:var(--teal)}
+#rx{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px 32px}#rx h3,.lz h3{font-size:16px;margin:0 0 6px}
+#ks{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}#ks label{display:flex;align-items:center;gap:6px;background:var(--tint);border-radius:8px;padding:4px 8px;min-height:48px}#ks svg{width:26px;height:26px;color:var(--redt);flex:none}#ks input{width:34px;height:36px;text-align:center;font:700 18px ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:0}#ks input.bad{border:2px solid var(--red)}
+.ps{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.ps button,.lz .go{min-height:40px;padding:6px 14px;border-radius:6px;background:var(--tint)}.lz .go{background:var(--red);color:#fff;font-weight:600}.lz .go:disabled{opacity:.45;cursor:default}
+#st{width:100%;min-width:540px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}#st th{font-weight:400;color:var(--mut);text-align:end;padding:4px 6px;vertical-align:bottom;line-height:1.25}#st td{text-align:end;padding:7px 6px;border-top:1px solid var(--line)}#st th:first-child,#st td:first-child{text-align:start}#st tr[data-n]{cursor:pointer}#st tr[data-n]:not(.on):hover td{background:var(--tint)}#st td:first-child{white-space:nowrap}#st tr.on td{background:var(--red);color:#fff;font-weight:600}#st input{margin:0 6px 0 0;accent-color:var(--red)}.sx{overflow-x:auto}
+#op{display:grid;gap:4px;margin:14px 0}#op label{display:flex;gap:8px;align-items:flex-start;min-height:32px}#op input{margin-top:5px;accent-color:var(--red)}#rm{color:var(--mut);font-size:14px;margin:8px 0 0}
+@media(max-width:820px){#rx{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="lz w" id="rec"><h2>配一套自己的 Rime</h2>
+<p>键位和取码长度都可以自己定。「7+1」是打前七笔再加末笔，不超过八笔的字打全部笔画；改完看重码统计，满意了就下载，装进小狼毫、鼠须管等 Rime 输入法，就能在任何程序里打。用 Windows 又不想折腾 Rime 的，可以直接装<a href="https://github.com/Skatophagos/tangut-input/tree/main/windows">Windows 版</a>，手写也能用。</p>
+<div id="rx"><div><h3>键位</h3><div class="ps" id="ps"></div><div id="ks"></div><p id="rm" role="status"></p></div>
+<div><h3>取码长度</h3><div class="sx"><table id="st"></table></div><div id="op"></div><button class="go" id="dl">下载 Rime 方案（zip）</button></div></div></section>

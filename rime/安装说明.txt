@@ -1,0 +1,45 @@
+西夏文综合输入（Rime 方案）
+================================
+
+装好以后可以在 Word、浏览器、Notion 等任何地方直接打西夏文。
+
+一、安装（Windows）
+1. 先装一款西夏文字体，例如 Noto Serif Tangut（https://github.com/notofonts/tangut），否则只会看到方框。
+2. 安装小狼毫 Weasel：https://rime.im
+3. 把 tangut_ime.schema.yaml 和 tangut_ime.dict.yaml 复制到用户文件夹
+   （右键任务栏的小狼毫图标 → 用户文件夹，一般是 %APPDATA%\Rime）。
+4. 右键图标 → 输入法设定，勾选「西夏文综合」，确定后会自动部署。
+5. 打字时按 Ctrl+` 或 F4，选「西夏文综合」。
+
+macOS 用鼠须管 Squirrel，文件夹是 ~/Library/Rime，其余相同。
+
+二、打法
+字母 = 笔画      pppn → 𗢨          用数字 1–9 选字
+数字 = 四角号码  218420 → 𗼇        用空格、上下键、小键盘数字或 Ctrl+数字选字
+数字 = 夏汉编号  2344 → 𗼇（四位，不足四位前面补 0，如 0008）
+u    = 码位      u17f07 → 𗼇
+- 和 = 翻页
+
+笔画键：
+h 横   s 竖   p 撇   d 点   n 捺   t 提
+e 横折         f 横折弯钩     g 横撇       k 横折横
+y 横折折撇     i 横折折折折撇  j 横折折折钩
+m 竖弯钩       l 撇折          v 撇点
+o 撇点提       w 横撇点提
+分不清是哪种折就打 z：可以只在一处用，也可以把整个字的折笔全部打成 z。
+哪一笔完全没把握就打 x（任意一笔），一个字里用一次。例：pxpn → 𗢨
+超过八笔的字也可以打「前七笔 + 末笔」。
+
+三、候选窗里显示方框怎么办
+在用户文件夹里新建（或修改已有的）weasel.custom.yaml，加入：
+
+patch:
+  "style/font_face": "Microsoft YaHei, Noto Serif Tangut"
+
+保存后右键图标 → 重新部署。
+
+四、数据来源
+笔顺、四角：tinbreaker/tangutdata（MIT），笔画码源自 WG2 N4522
+编号与码位：Unicode 18.0 TangutSources.txt
+字频：mkpoli/tangut-input（MIT）
+授权全文见仓库里的 THIRD-PARTY.md
