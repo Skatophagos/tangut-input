@@ -1,20 +1,31 @@
 # Third-party data and fonts
 
-The MIT licence in `LICENSE` covers the code and the handwriting model of this repository. The data and the font below keep their own licences.
+The MIT licence in `LICENSE` covers the code and the handwriting model of this repository. The data and the font below keep their own licences. `src/wikt.tsv` is CC BY-SA 4.0, and so is the copy of it inside `index.html`.
 
 | What | Where it is used | Source | Licence |
 |---|---|---|---|
 | Stroke codes (after WG2 N4522), four-corner codes, Cangjie codes, character structure, glosses | `src/data.tsv`, `src/cangjie-keys.json`, `rime/`, `windows/src/gloss-en.tsv` | [tinbreaker/tangutdata](https://github.com/tinbreaker/tangutdata) | MIT |
-| Code points, Li Fanwen numbers, stroke counts | `src/data.tsv`, `rime/` | [Unicode 18.0 TangutSources.txt](https://www.unicode.org/Public/18.0.0/ucd/TangutSources.txt) | Unicode License V3 |
+| Glosses, the readings of Kychanov 2006, Miyake 2019, Nishida 1966 and Sofronov 1968, rhyme-book positions and fanqie, dictionary radicals and numbers, fine components, words | `src/info.tsv`, `src/shape.tsv`, `src/words.tsv` | [tinbreaker/tangutdata](https://github.com/tinbreaker/tangutdata). Its GX and GHC columns are not used | MIT |
+| Li Fanwen 2008 readings; English, Japanese and Chinese senses | `src/wikt.tsv` | English, Chinese and Japanese [Wiktionary](https://en.wiktionary.org/wiki/Category:Tangut_language), by their contributors, as compiled in [mkpoli/tangut-input](https://github.com/mkpoli/tangut-input) (`app/data/tangut-entries.json.gz`, commit 62220c2). Each character's page is at `https://en.wiktionary.org/wiki/<character>` | CC BY-SA 4.0 |
+| Code points, Li Fanwen numbers, stroke counts, radicals | `src/data.tsv`, `src/shape.tsv`, `rime/` | [Unicode 18.0 TangutSources.txt](https://www.unicode.org/Public/18.0.0/ucd/TangutSources.txt) | Unicode License V3 |
 | Character frequencies | `src/data.tsv`, `rime/` | [mkpoli/tangut-input](https://github.com/mkpoli/tangut-input) | MIT |
+| Traditional-to-simplified character pairs | `src/fold.txt` | [OpenCC](https://github.com/BYVoid/OpenCC), `TSCharacters.txt` | Apache-2.0 |
 | Noto Serif Tangut | `src/NotoSerifTangut.woff2`, `windows/fonts/` | [notofonts/tangut](https://github.com/notofonts/tangut) | SIL OFL 1.1, see `src/OFL.txt` and `windows/fonts/OFL.txt` |
 | Two handwriting samples, in the pictures | `tangut-input-card.png`, `windows/panel-en.png` | Tangut strokes, in [mkpoli/tangut-input](https://github.com/mkpoli/tangut-input) | CC BY 4.0 |
 
-`index.html`, the Windows program and its installer contain all of these except the handwriting samples.
+`index.html` contains all of these except the handwriting samples. The Windows program (1.0) and its installer contain the codes, the glosses, the frequencies and the font.
 
-Changes made to the tangutdata codes are listed in the README under *Data*.
+Changes made to the tangutdata codes are listed in the README under *Data*. `src/parts.tsv` (the strokes of each component) is this repository's own: it is worked out from the stroke codes and structures in `src/data.tsv`.
 
 The Cangjie scheme is by Kawasaki Keigo 河崎啓剛; the four-corner rules are those of Li Fanwen 李範文, *Xia-Han zidian* 夏漢字典.
+
+## Wiktionary
+
+`src/wikt.tsv` is taken from Wiktionary and is licensed under the Creative Commons Attribution-ShareAlike 4.0 International licence, https://creativecommons.org/licenses/by-sa/4.0/ . Authors: the contributors of the English, Chinese and Japanese Wiktionary entries for each Tangut character; the page history of each entry lists them. Changes: only the Li Fanwen 2008 reading and the senses are kept, one line per character.
+
+## OpenCC
+
+`src/fold.txt` is derived from `TSCharacters.txt` of Open Chinese Convert, Copyright 2010-2020 Carbo Kuo and contributors, licensed under the Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0 . Only the pairs whose simplified form occurs in the glosses are kept.
 
 ## tinbreaker/tangutdata
 

@@ -131,22 +131,97 @@ function findUni(buf){
     if (h.startsWith(q)) out.push({e,r:0,t:'Unicode',rest:h.slice(q.length)}); else if (alt&&h.startsWith(alt)) out.push({e,r:0,t:'Unicode',rest:h.slice(alt.length)}); }
   return out;
 }
-const kindOf = b => !b?'':/^[uU]/.test(b)?'u':/^[0-9?？]/.test(b)?'d':'s';
+const kindOf = b => !b?'':HAN.test(b)?'m':/^[uU]/.test(b)?'u':/^[0-9?？]/.test(b)?'d':'s';
 function uniq(l){ const s=new Set(); return l.filter(x=>!s.has(x.e)&&s.add(x.e)); }
-// 总入口：mode = all|stroke|corner|lfw|cangjie|uni
+// 总入口：mode = all|stroke|corner|lfw|cangjie|uni|mean|part（part 的候选由 findParts 出，这里只管反查）
 function lookup(buf, mode, scheme){
   const tg=[...buf].filter(c=>BYCP.has(c.codePointAt(0)));
   if (tg.length) return uniq(tg.map(c=>({e:BYCP.get(c.codePointAt(0)),r:0,t:'反查',rest:''})));
+  if (mode==='mean') return findMeaning(buf);
+  if (mode==='part') return [];
   if (mode==='uni') return findUni(buf);
   if (mode==='corner') return findCorner(buf);
   if (mode==='cangjie') return findCangjie(buf);
   if (mode==='lfw') return uniq(findLFW(buf));
   if (mode==='stroke') return findStrokes(buf,scheme);
   const k=kindOf(buf);
+  if (k==='m') return findMeaning(buf);
   if (k==='u') return findUni(buf);
   if (k==='d'){ const q=buf.replace(/[^0-9?？]/g,''); return uniq([...findLFW(q.includes('?')?'':q,true), ...(/^1[78]\d{3}$/.test(q)?findUni(q):[]), ...findCorner(q)]); }
   return findStrokes(buf,scheme);
 }
+
+// ===== 释义、词语、部件 =====
+const HAN=/[\u2e80-\u2fdf\u3005-\u3007\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{3ffff}]/u;
+const isComp=c=>c>=0x18800&&c<=0x18AFF||c>=0x18D80&&c<=0x18DFF;
+let WORDS=[], WBY=new Map(), PARTS=[], PBY=new Map(), TYG=new Map(), S2T=new Map(), MIDX=null, MEX=null, HASINFO=false;
+const SC='ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ', SCA='abcdefghijklmnoprstuvwyz';
+function fold(s){ let o=''; for (const ch of s.toLowerCase()){ const i=SC.indexOf(ch); o+=i>=0?SCA[i]:S2T.get(ch)||ch; } return o; }
+// d：{info,shape,parts,words,wikt,fold,extra}，都是文本，缺哪样就少哪样功能
+function loadInfo(d){
+  const L=t=>t?t.split('\n').filter(x=>x).map(l=>l.split('\t')):[], sp=(s,n)=>{ const a=(s||'').split('|'); while (a.length<n) a.push(''); return a; };
+  for (const e of DB){ e.info=[]; e.n=e.s[0]?e.s[0].length:0; e.rad=''; e.pr=''; e.wk=null; e.ll=null; e.tb=null; }
+  for (const [cp,n,rad,pr] of L(d.shape)){ const e=BYCP.get(parseInt(cp,16)); if (!e) continue; if (+n) e.n=+n; e.rad=rad||''; e.pr=pr||''; }
+  for (const r of L(d.info)){ const e=BYCP.get(parseInt(r[0],16)); if (!e) continue;
+    e.info.push({lfw:r[1]||'',cn:r[2]||'',en:r[3]||'',rd:sp(r[4],4),ph:sp(r[5],5),ty:sp(r[6],3),wh:sp(r[7],3),hb:sp(r[8],3),rad:sp(r[9],3),no:sp(r[10],5),cd:r[11]||'',gx:'',ghc:''}); }
+  for (const r of L(d.wikt)){ const e=BYCP.get(parseInt(r[0],16)), s=x=>x?x.split(' | '):[]; if (e) e.wk={lf:r[1]||'',en:s(r[2]),ja:s(r[3]),zh:s(r[4])}; }
+  for (const r of L(d.extra)){ const e=BYCP.get(parseInt(r[0],16)); if (!e) continue; const i=e.info.find(x=>x.lfw===r[1]); if (i){ i.gx=r[2]||''; i.ghc=r[3]||''; }
+    if (r[4]) e.ll=r[4].split(',').map(x=>{ const k=x.lastIndexOf(':'); return [x.slice(0,k),+x.slice(k+1)]; }); if (r[5]) e.tb=r[5].split(',').map(x=>x.split(':')); }
+  S2T=new Map(); const F=[...(d.fold||'')]; for (let i=0;i+1<F.length;i+=2) S2T.set(F[i],F[i+1]);
+  PARTS=[]; PBY=new Map(); TYG=new Map();
+  for (const e of DB){ e.P=new Set(); for (const ch of e.ids+e.pr) if (ch.codePointAt(0)>=0x17000) e.P.add(ch);
+    e.rads=[...new Set([e.rad,...e.info.flatMap(i=>i.rad)].filter(Boolean))];
+    for (const i of e.info) if (i.ph[0]&&/^\d+$/.test(i.ty[0])&&+i.ty[0]){ const k=i.ph[0]+'-'+i.ty[0]; if (!TYG.has(k)) TYG.set(k,[]); if (!TYG.get(k).includes(e)) TYG.get(k).push(e); } }
+  for (const [cp,code] of L(d.parts)){ const c=parseInt(cp,16), p={c,ch:String.fromCodePoint(c),code:code||'',s:Uint8Array.from(code||'',x=>SI[x]),n:(code||'').length,use:0}; PARTS.push(p); PBY.set(p.ch,p); }
+  for (const e of DB) for (const ch of e.P){ let p=PBY.get(ch); if (!p){ const c=ch.codePointAt(0); p={c,ch,code:'',s:new Uint8Array(0),n:0,use:0}; PARTS.push(p); PBY.set(ch,p); } p.use++; }
+  WORDS=[]; WBY=new Map();
+  for (const [t,c,en] of L(d.words)){ const cs=[...t].map(ch=>BYCP.get(ch.codePointAt(0))); if (cs.some(x=>!x)) continue; const w={t,c:c||'',e:en||'',cs,i:WORDS.length,f:Math.min(...cs.map(x=>x.f))}; WORDS.push(w);
+    for (const e of new Set(cs)){ if (!WBY.has(e)) WBY.set(e,[]); WBY.get(e).push(w); } }
+  MIDX=MEX=null; HASINFO=DB.some(e=>e.info.length>0);
+}
+// ---- 按意思找 ----
+const cnItems=g=>g.replace(/【[^】]*】/g,' ').replace(/[（(][^）)]*[）)]/g,' ').replace(/[【】《》]/g,' ').split(/[；;，,、。：:\/\s]|\d+\./).filter(Boolean);
+const enItems=g=>g.split(/[;,\/|]/).map(s=>s.replace(/\[[^\]]*\]|\([^)]*\)|[₀-₉"“”]/g,' ').trim().replace(/^(to|a|an|the) /i,'').trim()).filter(Boolean);
+function mIndex(){ if (MIDX) return MIDX; const A=[]; MEX=new Map();
+  const add=(k,x,p,o)=>{ k=fold(k).replace(/\s+/g,' ').trim(); if (HAN.test(k)) k=k.replace(/[\s?]/g,''); if (!k) return; A.push({k,x,p,o}); const b=MEX.get(k); if (!b||p<b.p||p===b.p&&x.f>b.x.f) MEX.set(k,{x,p}); };
+  for (const e of DB){
+    for (const i of e.info){ for (const s of cnItems(i.cn)) add(s,e,0,s); for (const m of i.cn.matchAll(/【([^】]*)】/g)) add(m[1],e,.6,'音 '+m[1]); for (const s of enItems(i.en)) add(s,e,0,s); }
+    if (!e.info.length) for (const s of cnItems(e.g)) add(s,e,0,s);
+    if (e.wk){ for (const s of enItems(e.wk.en.join('|'))) add(s,e,.1,s); for (const s of e.wk.ja) add(s,e,.1,s); for (const s of cnItems(e.wk.zh.join('；'))) add(s,e,.1,s); }
+    if (e.ll) for (const [h,n] of e.ll) add(h,e,n>=3?.05:.3,'类林 '+h); }
+  for (const w of WORDS){ const c=cnItems(w.c), all=c.join('');
+    if (all) add(all,w,.2,w.c); if (c.length>1) for (const s of c) add(s,w,.3,w.c);
+    const en=w.e.replace(/\([^)]*\)|["“”]/g,' ').trim(); if (en){ add(en,w,.2,w.e); const E=enItems(w.e); if (E.length>1||E[0]&&fold(E[0])!==fold(en)) for (const s of E) add(s,w,.3,w.e); } }
+  return MIDX=A; }
+const mKey=x=>x.t?0x200000+x.i:x.c;
+function findMeaning(buf){
+  let q=fold(buf.replace(/？/g,'?')).replace(/\s+/g,' ').trim(); if (!q) return [];
+  const han=HAN.test(q); if (han) q=q.replace(/[\s?《》]/g,''); else { q=q.replace(/^(to|a|an|the) /,''); if (q.length<2) return []; }
+  const best=new Map(), az=c=>c>='a'&&c<='z';
+  for (const it of mIndex()){ let r; if (it.k===q) r=0; else { const i=it.k.indexOf(q); if (i<0) continue;
+      if (han) r=i===0||i+q.length===it.k.length?1:2;
+      else { const a=i===0||!az(it.k[i-1]), b=i+q.length===it.k.length||!az(it.k[i+q.length]); r=a&&b?1:a?1.5:q.length>=3?2:9; if (r>2) continue; } }
+    r+=it.p; const o=best.get(it.x); if (!o||r<o.r) best.set(it.x,{r,o:it.o}); }
+  const out=[]; for (const [x,{r,o}] of best) out.push(x.t?{w:x,e:x.cs[0],r,t:'词',rest:'',hit:o}:{e:x,r,t:'释义',rest:'',hit:o});
+  out.sort((a,b)=>a.r-b.r||(a.w?1:0)-(b.w?1:0)||(b.w||b.e).f-(a.w||a.e).f||mKey(a.w||a.e)-mKey(b.w||b.e));
+  if (han&&[...q].length>1&&!(out[0]&&out[0].r<1)){ const g=compose(q); if (g) out.unshift(g); }
+  return out.slice(0,270); }
+// 整个词查不到时，从左到右按最长的词逐段对译；语序不调
+function compose(q){ mIndex(); const Q=[...q], seg=[]; let i=0;
+  while (i<Q.length){ let n=Math.min(4,Q.length-i), hit=null; for (;n>0;n--){ hit=MEX.get(Q.slice(i,i+n).join('')); if (hit) break; } if (!hit) return null; seg.push([Q.slice(i,i+n).join(''),hit.x]); i+=n; }
+  if (seg.length<2) return null; const cs=seg.flatMap(([,x])=>x.t?x.cs:[x]);
+  return {w:{t:cs.map(e=>e.ch).join(''),c:seg.map(([s])=>s).join('·'),e:'',cs,i:-1,f:0,seg},e:cs[0],r:.9,t:'逐词',rest:'',hit:'逐词对译'}; }
+// ---- 部件和笔画数 ----
+function findParts(sel,lo,hi){ const out=[]; if (!sel.length&&!lo) return out;
+  for (const e of DB){ if (lo&&(e.n<lo||e.n>hi)) continue; if (!sel.every(s=>e.P.has(s))) continue;
+    out.push({e,r:sel.length&&e.rads.some(x=>sel.includes(x))?0:1,t:'部件',rest:''}); }
+  return out.sort((a,b)=>a.r-b.r||a.e.n-b.e.n||b.e.f-a.e.f||a.e.c-b.e.c); }
+// 可选的部件：res 是当前筛出的字（没有就算全部）；buf 是部件的头几笔
+function palette(buf,scheme,res,sel){ const km=KEYMAP[scheme], t=[...buf.toLowerCase()].map(c=>km[c]).filter(Boolean), n=t.length; let cnt=null;
+  if (res){ cnt=new Map(); for (const x of res) for (const p of x.e.P) cnt.set(p,(cnt.get(p)||0)+1); }
+  const out=[]; for (const p of PARTS){ const u=cnt?cnt.get(p.ch)||0:p.use; if (!u||sel&&sel.includes(p.ch)) continue;
+    if (n){ if (p.s.length<n) continue; let k=0; while (k<n&&t[k]>>p.s[k]&1) k++; if (k<n) continue; } out.push({p,u}); }
+  return out.sort((a,b)=>(a.p.n||99)-(b.p.n||99)||b.u-a.u||a.p.c-b.p.c); }
 
 // ===== 手写 =====
 const HN=40; let NET=null;

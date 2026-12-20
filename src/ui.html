@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>西夏文输入法 · Tangut IME</title>
-<meta name="description" content="用笔画、四角号码、《夏汉字典》编号、仓颉码、Unicode 码位或手写输入西夏文，也能导出自己的 Rime 方案。Type Tangut by stroke, four-corner code, Li Fanwen number, Cangjie, code point or handwriting; runs offline in one page.">
+<meta name="description" content="用笔画、四角号码、《夏汉字典》编号、仓颉码、Unicode 码位或手写输入西夏文；也能按意思、按部件和笔画数找字，查每个字的释义、拟音和词语。Type Tangut by stroke, four-corner code, Li Fanwen number, Cangjie, code point or handwriting; find characters by meaning or by component and stroke count, with glosses and readings. Runs offline in one page.">
 <link rel="canonical" href="https://koprophagos.neocities.org/tangut-input">
 <meta property="og:title" content="西夏文输入法 · Tangut IME">
-<meta property="og:description" content="用笔画、四角号码、《夏汉字典》编号、仓颉码、Unicode 码位或手写输入西夏文，也能导出自己的 Rime 方案。Type Tangut by stroke, four-corner code, Li Fanwen number, Cangjie, code point or handwriting; runs offline in one page.">
+<meta property="og:description" content="用笔画、四角号码、《夏汉字典》编号、仓颉码、Unicode 码位或手写输入西夏文；也能按意思、按部件和笔画数找字，查每个字的释义、拟音和词语。Type Tangut by stroke, four-corner code, Li Fanwen number, Cangjie, code point or handwriting; find characters by meaning or by component and stroke count, with glosses and readings. Runs offline in one page.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://koprophagos.neocities.org/tangut-input">
 <meta property="og:image" content="https://raw.githubusercontent.com/Skatophagos/tangut-input/main/tangut-input-card.png">
@@ -38,7 +38,7 @@ header .tg{font-size:60px;line-height:1.05}
 h1{font-size:32px;line-height:1.1;margin:0;font-weight:700}
 header p{margin:4px 0 0;font-size:15px}
 </style>
-<header><div class="w"><span class="tg" title="西夏文">𗼇𘝞</span><div><h1>西夏文输入法</h1><p>笔画、四角号码、夏汉编号、仓颉、Unicode 都打进同一个框；也可以在米字格里直接手写。</p></div></div></header>
+<header><div class="w"><span class="tg" title="西夏文">𗼇𘝞</span><div><h1>西夏文输入法</h1><p>笔画、四角号码、夏汉编号、仓颉、Unicode 都打进同一个框，也可以在米字格里手写。还能按意思、按部件和笔画数找字，点哪个字就列出它的解释。</p></div></div></header>
 <style>
 main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px 28px;padding-block:18px 28px}
 #out{width:100%;height:118px;resize:vertical;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:36px;line-height:1.3;padding:8px 14px}
@@ -56,6 +56,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px 28px;paddin
 <div class="act"><button id="copy" class="go">复制</button><button id="copyu">复制为 U+ 码</button><button id="back">退一字</button><button id="clr">清空</button><button id="undo">撤销</button></div>
 <div class="seg" role="tablist" id="modes"></div>
 <div class="box"><input id="code" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="编码"><div id="echo" aria-hidden="true"></div></div>
+<div id="pf" class="pf" hidden><span>含有部件</span><span id="chips"></span><label>总笔画 <input id="pcnt" inputmode="numeric" autocomplete="off" placeholder="12 或 10-13" aria-label="总笔画数，可以写范围"></label><button id="pclr">清除</button></div>
 <style>
 .cb{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;color:var(--mut);font-size:14px}
 .cb div{display:flex;align-items:center;gap:4px;flex:none}.cb button{width:44px;height:40px;font-size:20px;border-radius:6px}.cb button:disabled{opacity:.3}
@@ -64,6 +65,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px 28px;paddin
 #cands button.on{background:var(--red);border-color:var(--red);color:#fff}
 #cands .tg{font-size:44px;line-height:1.12}#cands .nf{font-size:17px;line-height:1.35;min-height:49px;overflow-wrap:anywhere}
 #cands kbd{position:absolute;left:6px;top:3px;font:600 13px ui-monospace,monospace;color:var(--redt)}#cands .on kbd,#cands .on small,#cands .on small.c{color:#fff}#cands .more{display:none;justify-content:center;font-size:14px;padding:6px;background:var(--tint);border-color:var(--tint)}
+#cands .wd{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;min-height:49px;line-height:1.12;overflow-wrap:anywhere}#cands .w2{font-size:28px}#cands .w3{font-size:19px}#cands .w4{font-size:24px;padding-inline:4px}#cands .w5{font-size:17px}
 #cands small{font-size:13px;line-height:1.3;color:var(--mut);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#cands small.c{font-family:ui-monospace,Consolas,monospace;color:var(--teal)}
 </style>
 <div class="cb"><span id="msg" role="status"></span><div><button id="pp" aria-label="上一页">‹</button><span id="pg"></span><button id="pn" aria-label="下一页">›</button></div></div>
@@ -79,11 +81,19 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px 28px;paddin
 #keys small em{display:block;font-style:normal;font-size:15px;color:var(--redt);word-spacing:.15em}
 #ex{margin-top:12px;font-size:14px}#ex summary{cursor:pointer;font-weight:600;min-height:36px;padding-top:6px}#ex table{border-collapse:collapse;width:100%;margin:4px 0 10px}#ex th{font-weight:400;text-align:start;padding:4px 12px 4px 0;width:40%}#ex td{padding:2px 0}#ex td button{font:600 14px ui-monospace,Consolas,monospace;padding:2px 10px 2px 0;min-height:40px}#ex .tg{font-size:30px;line-height:1.1;vertical-align:middle;margin-inline-end:6px;font-weight:400}
 #ex ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:4px 10px}#ex li{display:flex;align-items:center}#ex li button{padding:2px 0;min-height:44px}#ex p{color:var(--mut);max-width:70ch}#ex button:hover{color:var(--redt)}
+#keys.mq{display:flex;flex-wrap:wrap}#keys.mq button{display:block;min-height:44px;padding:6px 16px;font-size:16px}
+.pf{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px;font-size:15px}.pf[hidden]{display:none}.pf label{white-space:nowrap}#pt>p{font-size:14px;color:var(--mut);margin:10px 0 6px}
+#chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#chips button{background:var(--red);color:#fff;border-radius:6px;min-height:40px;padding:2px 10px;font-size:15px}#chips .tg{font-size:26px;vertical-align:middle}#chips i{color:var(--mut);font-style:normal;font-size:14px}
+#pcnt{width:8.5em;height:40px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:600 17px ui-monospace,Consolas,monospace;padding:0 8px}#pcnt::placeholder{font-weight:400;font-size:14px;color:var(--mut)}#pcnt.bad{border:2px solid var(--red)}
+#pclr{min-height:40px;padding:4px 12px;border:1px solid var(--line);border-radius:6px;font-size:14px}
+#pal{max-height:336px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:2px 10px 10px}#pal p{font-size:14px;color:var(--mut);margin:10px 0 0}
+#pal h4{margin:8px 0 4px;font-size:13px;font-weight:400;color:var(--mut)}#pal div{display:flex;flex-wrap:wrap;gap:4px}
+#pal button{position:relative;background:var(--tint);border-radius:6px;min-width:46px;min-height:54px;padding:3px 4px;display:grid;justify-items:center}#pal .tg{font-size:28px;line-height:1.15}#pal small{font-size:11px;color:var(--mut);line-height:1.1}#pal kbd{position:absolute;left:3px;top:1px;font:600 11px ui-monospace,monospace;color:var(--redt)}
 #sch{font-size:14px;min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:6px;color:var(--ink)}
 #tip{font-size:14px;color:var(--mut);margin:10px 0 0;max-width:70ch}
 </style>
 <div class="kh"><b id="kt"></b><button id="sch">改键位</button></div>
-<div id="keys"></div><p id="tip"></p><details id="ex" hidden></details>
+<div id="pt" hidden><div id="pal"></div><p>部件太多时，打它的头几笔来筛（点下面的笔画键也行），再按数字或回车选：</p></div><div id="keys"></div><p id="tip"></p><details id="ex" hidden></details>
 </section>
 <style>
 #pad{width:100%;aspect-ratio:1;display:block;touch-action:none;cursor:crosshair;border-radius:4px;background:light-dark(#fffdfc,#1f1917)}
@@ -92,10 +102,18 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px 28px;paddin
 #card{margin-top:10px;border-top:2px solid var(--red);padding-top:12px}
 #card .top{display:flex;gap:14px;align-items:flex-start}#card .big{font-size:104px;line-height:1;flex:none}#card .big.nf{font-size:24px;line-height:1.4;width:104px;min-height:104px;border:1px dashed var(--line);padding:8px;overflow-wrap:anywhere}
 #card p{margin:0}#card .u{font:700 20px/1.3 ui-monospace,Consolas,monospace}
+#card .wbig{font-size:52px;line-height:1.15;overflow-wrap:anywhere}#card .wc{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;margin-top:8px}#card .wc small{color:var(--mut);font-size:14px}
+#card .cz{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:14px}#card .cz a,#zjb a{color:var(--teal)}.go{background:var(--ink);color:var(--bg);min-height:40px;padding:6px 14px;border-radius:6px}
+.mut{color:var(--mut)}.ipa{font-family:"Charis SIL","Doulos SIL","Gentium Plus","Segoe UI","Noto Sans",system-ui,sans-serif}
+.tc,.pc{font-size:26px;line-height:1.25;min-width:34px;min-height:38px;padding:0 3px;border-radius:4px;vertical-align:middle}.pc{font-size:23px;background:var(--tint);margin:1px}.tc:hover,.pc:hover{box-shadow:inset 0 0 0 2px var(--teal)}.idc{display:inline-block;width:17px;height:17px;vertical-align:middle;margin:0 2px;color:var(--mut);fill:none;stroke:currentColor;stroke-width:1.3}.rr{display:block}
+#zjb{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 36px}#zjb>p{grid-column:1/-1;margin:0}
+#zjb .zh{grid-column:1/-1;display:flex;gap:18px;align-items:center;flex-wrap:wrap}#zjb .big{font-size:96px;line-height:1}#zjb .big.nf{font-size:22px;line-height:1.4;max-width:200px;overflow-wrap:anywhere}#zjb .u{font:700 20px/1.3 ui-monospace,Consolas,monospace}#zjb .zh p{margin:0 0 4px}#zjb .zb{display:flex;gap:16px;align-items:center;margin-top:8px}
+#zjb h3{font-size:16px;margin:0 0 6px;color:var(--redt)}#zjb .zc p{margin:0 0 4px;overflow-wrap:anywhere}#zjb .zc b{color:var(--mut);font-weight:400;margin-inline-end:.6em}#zjb .sub{color:var(--mut);font-size:14px;margin-top:10px}#zjb .sub:first-of-type{margin-top:0}#zjb dl{margin:0 0 6px}#zjb dd small{color:var(--mut);margin-inline-start:.3em}
+#zjw{grid-column:1/-1}#zjw ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:2px 28px}#zjw li button{display:flex;gap:10px;align-items:baseline;text-align:start;width:100%;min-height:40px;padding:2px 4px;border-radius:4px}#zjw li button:hover{background:var(--tint)}#zjw .tg{font-size:26px;flex:none}#zjw small{color:var(--mut)}#zjw summary{cursor:pointer;min-height:40px;padding-top:8px;color:var(--teal)}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;margin:12px 0 0;font-size:15px}dt{color:var(--mut)}dd{margin:0;overflow-wrap:anywhere}dd.m{font-family:ui-monospace,Consolas,monospace;font-weight:600}
 .sq{display:flex;flex-wrap:wrap;gap:4px 6px}.sq span{display:grid;justify-items:center;font:600 13px/1.2 ui-monospace,monospace;color:var(--mut)}.sq svg{width:22px;height:22px;color:var(--redt)}
 @media(max-width:820px){main{grid-template-columns:minmax(0,1fr) 250px;gap:16px 18px}#cands{grid-template-columns:repeat(5,minmax(0,1fr))}#cands .more{display:flex}#card .big{font-size:80px}#card .big.nf{width:80px;min-height:80px;font-size:18px}}
-@media(max-width:620px){main{display:flex;flex-direction:column;gap:0}main>section,main>aside{display:contents}#pad{order:1;margin-top:16px}.pb,#ink{order:1}#card{order:2;margin-block:10px 4px}.kh,#keys,#tip{order:3}.box{flex:none}#cands .more{display:none}#cands{grid-template-columns:repeat(3,minmax(0,1fr))}#out{height:96px}#keys{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}header .tg{font-size:44px}h1{font-size:26px}#card .big{font-size:104px}}
+@media(max-width:620px){main{display:flex;flex-direction:column;gap:0}main>section,main>aside{display:contents}#pad{order:1;margin-top:16px}.pb,#ink{order:1}#card{order:2;margin-block:10px 4px}.kh,#pt,#keys,#tip{order:3}.box{flex:none}#cands .more{display:none}#cands{grid-template-columns:repeat(3,minmax(0,1fr))}#out{height:96px}#keys{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}header .tg{font-size:44px}h1{font-size:26px}#card .big{font-size:104px}}
 </style>
 <aside aria-label="手写与字卡">
 <canvas id="pad" aria-label="手写格"></canvas>
@@ -104,19 +122,26 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;margin:12p
 <div id="card"></div>
 </aside>
 </main>
+<section class="lz w" id="zj"><h2>字解</h2><div id="zjb"></div></section>
 /*RIMEHTML*/
 <style>
 footer{background:var(--tint);padding-block:24px 36px;font-size:14px}footer .w{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px 36px}footer h2{font-size:16px;margin:0 0 6px}footer p{margin:0 0 8px}footer a{color:var(--teal)}
 </style>
 <footer><div class="w">
-<div><h2>怎么选字</h2><p>候选左上角写着选字键。用字母打笔画时按数字选；用数字打四角或编号时按 a–i 选。空格选当前亮着的字，↑↓ 换字，- = 翻页，Esc 清掉编码。</p><p>编码和手写可以叠加：先打四角前两位，再随手画几笔，候选只剩两边都符合的字。</p><p>开着中文输入法时请先切到英文键盘。释义里的 ɴᴇɢ、ᴛᴏᴘ、ɢᴇɴ 一类是语法标注（否定、话题、属格），【】里的汉字是它音译的字。</p></div>
-<div><h2>数据范围</h2><p>收 Unicode 18.0 全部 6177 个西夏字，夏汉编号 1–6077 齐全。6072 字有笔画码和四角号码，6059 字有仓颉码；剩下的一百来个多是后来增补的异体，可以用手写或 Unicode 打。U+187F8 起的最新 32 字本页字体未收，显示码位；装了 Tangut N4694 字体就会显示字形。</p></div>
-<div><h2>来源</h2><p>笔画、四角、仓颉、结构与释义：<a href="https://github.com/tinbreaker/tangutdata">tangutdata</a>（MIT）。笔画码源自 WG2 N4522，其中错行和漏笔的约 150 处已按 Unicode 的笔画数校正。仓颉是河崎启刚的方案，Rime 版见 <a href="https://github.com/Hulenkius/rime_tangutcjkk">rime_tangutcjkk</a>。四角取形规则：李范文《夏汉字典》。编号与码位：<a href="https://www.unicode.org/Public/UCD/latest/ucd/TangutSources.txt">Unicode TangutSources</a>。字频：<a href="https://github.com/mkpoli/tangut-input">tangut-input</a>（MIT）。字体：Noto Serif Tangut（OFL 1.1）。</p><p>手写识别在本页内运行，笔迹不上传。模型用六款西夏字体的字形变形后训练，没有用真人笔迹；用 <a href="https://github.com/mkpoli/tangut-input">Tangut strokes</a>（CC BY 4.0）里标为写对的 59 份真人手写测试，首选命中 93%，前五 100%。</p><p>源码与说明：<a href="https://github.com/Skatophagos/tangut-input">github.com/Skatophagos/tangut-input</a></p></div>
+<div><h2>怎么选字</h2><p>候选左上角写着选字键。用字母打笔画时按数字选；用数字打四角或编号时按 a–i 选。空格选当前亮着的字，↑↓ 换字，- = 翻页，Esc 清掉编码。</p><p>编码和手写可以叠加：先打四角前两位，再随手画几笔，候选只剩两边都符合的字。</p><p>「释义」栏打汉语或英语的意思找字和词语；「部件」栏点部件、填总笔画数找字。点候选，或者点上面框里已经打出的字，字卡和「字解」就换成那个字。</p><p>开着中文输入法时请先切到英文键盘。释义里的 ɴᴇɢ、ᴛᴏᴘ、ɢᴇɴ 一类是语法标注（否定、话题、属格），【】里的汉字是它音译的字。</p></div>
+<div><h2>数据范围</h2><p>收 Unicode 18.0 全部 6177 个西夏字，夏汉编号 1–6077 齐全。6072 字有笔画码和四角号码，6059 字有仓颉码；剩下的一百来个多是后来增补的异体，可以用手写或 Unicode 打。U+187F8 起的最新 32 字本页字体未收，显示码位；装了 Tangut N4694 字体就会显示字形。</p><p>释义和拟音有 6071 字，词语 18229 条，部件 715 个。释义是字典里的简短对译，不是字典的全文；逐词对译只是把每个词换成西夏字，不懂语法。</p></div>
+<div><h2>来源</h2><p>笔画、四角、仓颉、结构与释义：<a href="https://github.com/tinbreaker/tangutdata">tangutdata</a>（MIT）。笔画码源自 WG2 N4522，其中错行和漏笔的约 150 处已按 Unicode 的笔画数校正。仓颉是河崎启刚的方案，Rime 版见 <a href="https://github.com/Hulenkius/rime_tangutcjkk">rime_tangutcjkk</a>。四角取形规则：李范文《夏汉字典》。编号与码位：<a href="https://www.unicode.org/Public/UCD/latest/ucd/TangutSources.txt">Unicode TangutSources</a>。字频：<a href="https://github.com/mkpoli/tangut-input">tangut-input</a>（MIT）。字体：Noto Serif Tangut（OFL 1.1）。</p><p>释义、四家拟音（克恰诺夫、三宅、西田、索弗罗诺夫）、音韵地位、各家字典里的位置和词语：tangutdata。李范文 2008 年的拟音和维基词典义项：<a href="https://en.wiktionary.org/wiki/Category:Tangut_language">维基词典</a>（CC BY-SA 4.0），经 tangut-input 整理。部首和笔画数：Unicode。简繁对照：<a href="https://github.com/BYVoid/OpenCC">OpenCC</a>（Apache-2.0）。部件的笔画是从整字的笔画码推出来的。</p><p>手写识别在本页内运行，笔迹不上传。模型用六款西夏字体的字形变形后训练，没有用真人笔迹；用 <a href="https://github.com/mkpoli/tangut-input">Tangut strokes</a>（CC BY 4.0）里标为写对的 59 份真人手写测试，首选命中 93%，前五 100%。</p><p>源码与说明：<a href="https://github.com/Skatophagos/tangut-input">github.com/Skatophagos/tangut-input</a></p></div>
 </div></footer>
 <style>@font-face{font-family:TgNew;src:local("Tangut N4694"),local("TangutN4694");unicode-range:U+187F8-187FF,U+18D09-18D7F}
 @font-face{font-family:TgIME;font-display:swap;src:url(data:font/woff2;base64,/*FONT*/) format("woff2")}</style>
 <script type="text/plain" id="d-data">/*DATA*/</script>
 <script type="text/plain" id="d-net">/*NET*/</script>
+<script type="text/plain" id="d-info">/*INFO*/</script>
+<script type="text/plain" id="d-shape">/*SHAPE*/</script>
+<script type="text/plain" id="d-parts">/*PARTS*/</script>
+<script type="text/plain" id="d-words">/*WORDS*/</script>
+<script type="text/plain" id="d-wikt">/*WIKT*/</script>
+<script type="text/plain" id="d-fold">/*FOLD*/</script>
 <script>
 /*CORE*/
 /*UI*/
