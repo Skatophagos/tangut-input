@@ -154,12 +154,13 @@ function lookup(buf, mode, scheme){
 // ===== 释义、词语、部件 =====
 const HAN=/[\u2e80-\u2fdf\u3005-\u3007\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{3ffff}]/u;
 const isComp=c=>c>=0x18800&&c<=0x18AFF||c>=0x18D80&&c<=0x18DFF;
-let WORDS=[], WBY=new Map(), PARTS=[], PBY=new Map(), TYG=new Map(), S2T=new Map(), MIDX=null, MEX=null, HASINFO=false;
+let XHT=null, LFWBY=new Map(), WORDS=[], WBY=new Map(), PARTS=[], PBY=new Map(), TYG=new Map(), S2T=new Map(), MIDX=null, MEX=null, HASINFO=false;
 const SC='ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ', SCA='abcdefghijklmnoprstuvwyz';
 function fold(s){ let o=''; for (const ch of s.toLowerCase()){ const i=SC.indexOf(ch); o+=i>=0?SCA[i]:S2T.get(ch)||ch; } return o; }
 // d：{info,shape,parts,words,wikt,fold,extra}，都是文本，缺哪样就少哪样功能
 function loadInfo(d){
   const L=t=>t?t.split('\n').filter(x=>x).map(l=>l.split('\t')):[], sp=(s,n)=>{ const a=(s||'').split('|'); while (a.length<n) a.push(''); return a; };
+  LFWBY=new Map(); for (const e of DB) for (const n of e.L){ if (!LFWBY.has(n)) LFWBY.set(n,[]); LFWBY.get(n).push(e); }
   for (const e of DB){ e.info=[]; e.n=e.s[0]?e.s[0].length:0; e.rad=''; e.pr=''; e.wk=null; e.ll=null; e.tb=null; }
   for (const [cp,n,rad,pr] of L(d.shape)){ const e=BYCP.get(parseInt(cp,16)); if (!e) continue; if (+n) e.n=+n; e.rad=rad||''; e.pr=pr||''; }
   for (const r of L(d.info)){ const e=BYCP.get(parseInt(r[0],16)); if (!e) continue;
@@ -167,6 +168,8 @@ function loadInfo(d){
   for (const r of L(d.wikt)){ const e=BYCP.get(parseInt(r[0],16)), s=x=>x?x.split(' | '):[]; if (e) e.wk={lf:r[1]||'',en:s(r[2]),ja:s(r[3]),zh:s(r[4])}; }
   for (const r of L(d.extra)){ const e=BYCP.get(parseInt(r[0],16)); if (!e) continue; const i=e.info.find(x=>x.lfw===r[1]); if (i){ i.gx=r[2]||''; i.ghc=r[3]||''; }
     if (r[4]) e.ll=r[4].split(',').map(x=>{ const k=x.lastIndexOf(':'); return [x.slice(0,k),+x.slice(k+1)]; }); if (r[5]) e.tb=r[5].split(',').map(x=>x.split(':')); }
+  for (const r of L(d.gist)){ for (const e of LFWBY.get(r[0])||[]){ const i=e.info.find(x=>x.lfw===r[0]); if (i){ i.pos=r[1]||''; i.gs=r[2]||''; } } }
+  for (const r of L(d.xhg)){ for (const e of LFWBY.get(r[0])||[]){ const i=e.info.find(x=>x.lfw===r[0]); if (i){ i.xg=r[1]||''; i.xp=r[2]||''; } } }
   S2T=new Map(); const F=[...(d.fold||'')]; for (let i=0;i+1<F.length;i+=2) S2T.set(F[i],F[i+1]);
   PARTS=[]; PBY=new Map(); TYG=new Map();
   for (const e of DB){ e.P=new Set(); for (const ch of e.ids+e.pr) if (ch.codePointAt(0)>=0x17000) e.P.add(ch);
@@ -188,7 +191,10 @@ function mIndex(){ if (MIDX) return MIDX; const A=[]; MEX=new Map();
     for (const i of e.info){ for (const s of cnItems(i.cn)) add(s,e,0,s); for (const m of i.cn.matchAll(/【([^】]*)】/g)) add(m[1],e,.6,'音 '+m[1]); for (const s of enItems(i.en)) add(s,e,0,s); }
     if (!e.info.length) for (const s of cnItems(e.g)) add(s,e,0,s);
     if (e.wk){ for (const s of enItems(e.wk.en.join('|'))) add(s,e,.1,s); for (const s of e.wk.ja) add(s,e,.1,s); for (const s of cnItems(e.wk.zh.join('；'))) add(s,e,.1,s); }
-    if (e.ll) for (const [h,n] of e.ll) add(h,e,n>=3?.05:.3,'类林 '+h); }
+    if (e.ll) for (const [h,n] of e.ll) add(h,e,n>=3?.05:.3,'类林 '+h);
+    for (const i of e.info){ if (i.xg) for (const s of cnItems(i.xg.replace(/[①-⑳]/g,'；'))) add(s,e,.02,'夏汉 '+s); else if (i.gs) for (const s of cnItems(i.gs)) add(s,e,.03,'夏汉 '+s); } }
+  // 《夏汉字典》识别出来的全文：等它从文件里载进来以后再加，排在释义后面
+  if (XHT) for (const [n,t] of XHT){ for (const e of LFWBY.get(n)||[]) for (const p of t){ const k=p.replace(/[\u{17000}-\u{18AFF}\ue000]/gu,' ').replace(/\s+/g,' ').trim(); if (HAN.test(k)) add(k,e,.6,'夏汉原文：'+k); } }
   for (const w of WORDS){ const c=cnItems(w.c), all=c.join('');
     if (all) add(all,w,.2,w.c); if (c.length>1) for (const s of c) add(s,w,.3,w.c);
     const en=w.e.replace(/\([^)]*\)|["“”]/g,' ').trim(); if (en){ add(en,w,.2,w.e); const E=enItems(w.e); if (E.length>1||E[0]&&fold(E[0])!==fold(en)) for (const s of E) add(s,w,.3,w.e); } }
@@ -202,6 +208,9 @@ function findMeaning(buf){
       if (han) r=i===0||i+q.length===it.k.length?1:2;
       else { const a=i===0||!az(it.k[i-1]), b=i+q.length===it.k.length||!az(it.k[i+q.length]); r=a&&b?1:a?1.5:q.length>=3?2:9; if (r>2) continue; } }
     r+=it.p; const o=best.get(it.x); if (!o||r<o.r) best.set(it.x,{r,o:it.o}); }
+  // 原文里查到的，只给出查到的那一段前后
+  const cut=o=>{ if (!o.startsWith('夏汉原文：')) return o; const t=o.slice(5), i=fold(t).replace(/\s/g,'').indexOf(q), T=t.replace(/\s/g,''); return i<0?'夏汉原文：'+T.slice(0,24):'夏汉原文：'+(i>10?'…':'')+T.slice(Math.max(0,i-10),i+q.length+12)+(i+q.length+12<T.length?'…':''); };
+  for (const v of best.values()) v.o=cut(v.o);
   const out=[]; for (const [x,{r,o}] of best) out.push(x.t?{w:x,e:x.cs[0],r,t:'词',rest:'',hit:o}:{e:x,r,t:'释义',rest:'',hit:o});
   out.sort((a,b)=>a.r-b.r||(a.w?1:0)-(b.w?1:0)||(b.w||b.e).f-(a.w||a.e).f||mKey(a.w||a.e)-mKey(b.w||b.e));
   if (han&&[...q].length>1&&!(out[0]&&out[0].r<1)){ const g=compose(q); if (g) out.unshift(g); }

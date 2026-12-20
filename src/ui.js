@@ -185,7 +185,8 @@ const pcs=s=>[...s].map(c=>PBY.has(c)?`<button class="pc tg" data-p="${c}" title
 function zj(e){ const U='U+'+e.c.toString(16).toUpperCase(), row=(k,v)=>v?`<dt>${k}</dt><dd>${v}</dd>`:'', many=e.info.length>1, sub=i=>many?`<p class="sub">《夏汉字典》${esc(i.lfw)} 号</p>`:'';
   let h=`<div class="zh"><span class="tg big ${noGlyph(e)?'nf':''}">${noGlyph(e)?esc(e.ids||'—'):e.ch}</span><div><p class="u">${U}</p><p>${e.L.length?'《夏汉字典》'+e.L.join('、')+' 号':'《夏汉字典》未收'+(e.src?'（'+esc(e.src)+'）':'')}${e.n?'　'+e.n+' 画':''}${e.rad?'　部首 '+pcs(e.rad):''}</p><p class="zb"><button class="go" data-put="${e.ch}">打这个字</button><a href="https://en.wiktionary.org/wiki/${encodeURIComponent(e.ch)}" target="_blank" rel="noopener">维基词典</a></p></div></div>`;
   // 释义
-  let g=''; for (const i of e.info) g+=sub(i)+(i.cn?`<p><b>汉</b>${esc(i.cn)}</p>`:'')+(i.en?`<p><b>英</b>${esc(i.en)}</p>`:'');
+  let g=''; for (const i of e.info) g+=sub(i)+(i.cn?`<p><b>汉</b>${esc(i.cn)}</p>`:'')+(i.en?`<p><b>英</b>${esc(i.en)}</p>`:'')
+    +(i.xg?`<p><b>夏汉</b>${esc(i.xg)}</p>`:i.pos||i.gs?`<p><b>夏汉</b>${esc([i.pos,i.gs].filter(Boolean).join('：'))}</p>`:'');
   if (!e.info.length&&e.g) g+=`<p><b>汉</b>${esc(e.g)}</p>`;
   if (e.wk&&(e.wk.en.length||e.wk.ja.length||e.wk.zh.length)) g+=`<p class="sub">维基词典</p>`+(e.wk.zh.length?`<p><b>汉</b>${esc(e.wk.zh.join('；'))}</p>`:'')+(e.wk.en.length?`<p><b>英</b>${esc(e.wk.en.join(' | '))}</p>`:'')+(e.wk.ja.length?`<p><b>日</b>${esc(e.wk.ja.join('；'))}</p>`:'');
   if (e.ll) g+=`<p class="sub">《类林》里对译的汉字（次数）</p><p>${e.ll.map(([c,n])=>esc(c)+'<small> '+n+'</small>').join('　')}</p>`;
@@ -226,7 +227,8 @@ out.addEventListener('click',outPick); out.addEventListener('keyup',e=>{ if (/^A
 
 // 启动
 const txt=id=>{ const x=$(id); return x?x.textContent:''; };
-loadData($('d-data').textContent); loadInfo({info:txt('d-info'),shape:txt('d-shape'),parts:txt('d-parts'),words:txt('d-words'),wikt:txt('d-wikt'),fold:txt('d-fold'),extra:txt('d-extra')}); common=[...DB].sort((a,b)=>b.f-a.f).slice(0,180).map(e=>({e,r:0,t:'常用',rest:''}));
+loadData($('d-data').textContent); loadInfo({info:txt('d-info'),shape:txt('d-shape'),parts:txt('d-parts'),words:txt('d-words'),wikt:txt('d-wikt'),fold:txt('d-fold'),extra:txt('d-extra'),xhg:txt('d-xhg'),gist:txt('d-gist')});
+ common=[...DB].sort((a,b)=>b.f-a.f).slice(0,180).map(e=>({e,r:0,t:'常用',rest:''}));
 try{ saved=JSON.parse(localStorage.getItem(KEY))||{}; }catch(_){}
 const start=d=>{ d={...saved,...(d||{})}; if (typeof d.t==='string'&&!out.value) out.value=d.t; out.setSelectionRange(out.value.length,out.value.length); rimeStart(d);  setMode(MODES.some(x=>x[0]===d.m)?d.m:MODES[0][0]); if (d.b) setBuf(clean(d.b)); if (Array.isArray(d.k)&&d.k.length){ S.ink=d.k; paint(); refresh(); } if (!touch) code.focus({preventScroll:true}); };
 const b64=$('d-net').textContent.trim(), bin=atob(b64), u8=new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i); loadNet(u8.buffer);
