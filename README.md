@@ -7,9 +7,9 @@ Type Tangut (西夏文) by stroke, four-corner code, Li Fanwen number, Cangjie, 
 | | 网页版 | Windows 版 | Rime 方案 |
 |---|---|---|---|
 | 在哪里打 | 网页里，打好再复制 | Word、记事本等任何程序里 | 任何程序里 |
-| 打法 | 八种都有，外加字解 | 1.0 版有前六种；按释义、按部件查字要等下一版 | 笔画、四角、夏汉编号、Unicode |
+| 打法 | 八种都有，外加字解 | 六种打法，另有一个按意思、按部件查字的窗口，也列出字解 | 笔画、四角、夏汉编号、Unicode |
 | 适合 | 马上试用，Mac 和手机也行 | 在 Windows 上写文章 | 已经在用 Rime 的人 |
-| 取用 | [在线打开](https://koprophagos.neocities.org/tangut-input)，或下载 [`index.html`](index.html) 离线用 | [下载安装包](https://github.com/Skatophagos/tangut-input/raw/main/windows/download/TangutIME-Setup-1.0.exe)（4 MB） | [`rime/`](rime/) |
+| 取用 | [在线打开](https://koprophagos.neocities.org/tangut-input)，或下载 [`index.html`](index.html) 离线用 | [下载安装包](https://github.com/Skatophagos/tangut-input/raw/main/windows/download/TangutIME-Setup-1.1.exe)（5 MB） | [`rime/`](rime/) |
 
 网页版的字体、码表和手写模型都在一个文件里，不联网也能用。三种都不上传你打的字和笔迹；网页版会把上次打的字记在你自己的浏览器里，下次打开还在。
 
@@ -32,7 +32,7 @@ Type Tangut (西夏文) by stroke, four-corner code, Li Fanwen number, Cangjie, 
 
 ## Windows 版
 
-1. 下载 [TangutIME-Setup-1.0.exe](https://github.com/Skatophagos/tangut-input/raw/main/windows/download/TangutIME-Setup-1.0.exe)，适用于 64 位的 Windows 10 和 11。安装包没有数字签名，Windows 可能会弹警告，点“更多信息”再点“仍要运行”。只装给你自己的账户，不要管理员密码。
+1. 下载 [TangutIME-Setup-1.1.exe](https://github.com/Skatophagos/tangut-input/raw/main/windows/download/TangutIME-Setup-1.1.exe)，适用于 64 位的 Windows 10 和 11。安装包没有数字签名，Windows 可能会弹警告，点“更多信息”再点“仍要运行”。只装给你自己的账户，不要管理员密码。
 2. 点到要打字的程序里，按 **Ctrl+Alt+G** 打开，屏幕上出现候选小窗；再按一次关闭。快捷键可以改。
 3. 打字前先把中文输入法切到英文。
 
@@ -78,7 +78,7 @@ tangutdata 里还有龚勋（GX）和龚煌城（GHC）两套拟音，这里**�
 ## English
 
 - **Web page:** https://koprophagos.neocities.org/tangut-input, or download [`index.html`](index.html) and open it offline. Its interface is in Chinese.
-- **Windows program:** [TangutIME-Setup-1.0.exe](https://github.com/Skatophagos/tangut-input/raw/main/windows/download/TangutIME-Setup-1.0.exe) (4 MB, 64-bit Windows 10 and 11) types Tangut directly into Word, Notepad and other programs. Its interface is in English, Simplified and Traditional Chinese. Click into a program and press **Ctrl+Alt+G**. The installer is not code-signed, so Windows may show a warning: choose *More info*, then *Run anyway*. It also installs Noto Serif Tangut, because Windows has no Tangut font of its own. Details in [`windows/README.md`](windows/README.md).
+- **Windows program:** [TangutIME-Setup-1.1.exe](https://github.com/Skatophagos/tangut-input/raw/main/windows/download/TangutIME-Setup-1.1.exe) (5 MB, 64-bit Windows 10 and 11) types Tangut directly into Word, Notepad and other programs. Its interface is in English, Simplified and Traditional Chinese. Click into a program and press **Ctrl+Alt+G**. The installer is not code-signed, so Windows may show a warning: choose *More info*, then *Run anyway*. It also installs Noto Serif Tangut, because Windows has no Tangut font of its own. Details in [`windows/README.md`](windows/README.md).
 - **Rime schema:** [`rime/`](rime/), for people who already use [Rime](https://rime.im) and for macOS.
 
 Nothing you type or draw is sent anywhere. The web page remembers the last text in your own browser; the Windows program keeps nothing.

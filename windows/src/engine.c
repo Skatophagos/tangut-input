@@ -395,3 +395,228 @@ int eng_init(char *d, size_t len, const unsigned char *m, size_t mlen) {
     g_nnet = k;
     return NENT;
 }
+
+/* ================= lookup by meaning, and by components and stroke count =================
+   A port of findMeaning, compose, findParts and palette in ../src/core.js. The tables come from build/look.bin, which
+   tools/mklook.mjs writes with the web version's own code; test/engine_check.py holds the two to the same answers. */
+Shape *SHP; Info *INFO; int NINFO; Part *PART; int NPART; Word *WRD; int NWORD;
+static const char **g_mk; static int *g_mt, *g_ms; static unsigned char *g_mp; static int g_nmean;
+static uint32_t *g_fold; static int g_nfold;
+static double *g_bc, *g_bw; static int *g_hc, *g_hw;
+static char g_cmp[128]; static int g_cmpCs[40], g_cmpN;
+
+static uint32_t u8next(const char **p) {            /* next code point; 0 at the end */
+    const unsigned char *s = (const unsigned char *)*p; uint32_t c = *s; int n = 0, i;
+    if (!c) return 0;
+    if (c >= 0xF0) { c &= 7; n = 3; } else if (c >= 0xE0) { c &= 15; n = 2; } else if (c >= 0xC0) { c &= 31; n = 1; }
+    for (i = 1; i <= n && (s[i] & 0xC0) == 0x80; i++) c = c << 6 | (s[i] & 63);
+    *p += i; return c;
+}
+static char *u8put(char *o, uint32_t c) {
+    if (c < 0x80) *o++ = (char)c;
+    else if (c < 0x800) { *o++ = (char)(0xC0 | c >> 6); *o++ = (char)(0x80 | (c & 63)); }
+    else if (c < 0x10000) { *o++ = (char)(0xE0 | c >> 12); *o++ = (char)(0x80 | (c >> 6 & 63)); *o++ = (char)(0x80 | (c & 63)); }
+    else { *o++ = (char)(0xF0 | c >> 18); *o++ = (char)(0x80 | (c >> 12 & 63)); *o++ = (char)(0x80 | (c >> 6 & 63)); *o++ = (char)(0x80 | (c & 63)); }
+    return o;
+}
+static int is_han(uint32_t c) { return (c >= 0x2E80 && c <= 0x2FDF) || (c >= 0x3005 && c <= 0x3007) || (c >= 0x3400 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0x20000 && c <= 0x3FFFF); }
+static int is_space(uint32_t c) { return c == ' ' || (c >= 9 && c <= 13) || c == 0xA0 || c == 0x3000 || c == 0x1680 || (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0xFEFF; }
+static uint32_t fold_cp(uint32_t c) {
+    int lo = 0, hi = g_nfold - 1;
+    if (c >= 'A' && c <= 'Z') return c + 32;
+    if (c == 0xFF1F) return '?';
+    if (c == 0x01A6) c = 0x0280; else if (c == 0xA7AE) c = 0x026A;
+    if (c >= 0x1D00 || c == 0x0262 || c == 0x026A || c == 0x0274 || c == 0x0280 || c == 0x028F || c == 0x029C || c == 0x029F || c == 0x0299) {   /* small capitals, as the glosses write grammar labels */
+        static const uint16_t SC[] = { 0x1D00,'a', 0x0299,'b', 0x1D04,'c', 0x1D05,'d', 0x1D07,'e', 0xA730,'f', 0x0262,'g', 0x029C,'h', 0x026A,'i', 0x1D0A,'j', 0x1D0B,'k', 0x029F,'l', 0x1D0D,'m', 0x0274,'n', 0x1D0F,'o', 0x1D18,'p', 0x0280,'r', 0xA731,'s', 0x1D1B,'t', 0x1D1C,'u', 0x1D20,'v', 0x1D21,'w', 0x028F,'y', 0x1D22,'z' };
+        size_t i; for (i = 0; i < sizeof SC / sizeof *SC; i += 2) if (SC[i] == c) return SC[i + 1];
+    }
+    if ((c >= 0xC0 && c <= 0xDE && c != 0xD7) || (c >= 0x391 && c <= 0x3A9) || (c >= 0x410 && c <= 0x42F)) return c + 32;      /* À-Þ, Α-Ω, А-Я */
+    if (c >= 0x100 && c <= 0x17F && !(c & 1) && c != 0x130 && c != 0x138 && !(c >= 0x139 && c <= 0x148) && c != 0x178 && c != 0x17A && c != 0x17C && c != 0x17E) return c + 1;
+    while (lo <= hi) { int m = (lo + hi) / 2; if (g_fold[2 * m] == c) return g_fold[2 * m + 1]; if (g_fold[2 * m] < c) lo = m + 1; else hi = m - 1; }
+    return c;
+}
+/* the query as the keys are written: lower case, simplified, spaces closed up; returns 0 if nothing is left to look for */
+static int norm_query(const char *q, char *out, int cap, int *han, int *len16, int *ncp) {
+    uint32_t c[80]; int n = 0, i, k = 0, h = 0; char *o = out;
+    while (n < 80) { uint32_t x = u8next(&q); if (!x) break; x = fold_cp(x); if (is_space(x)) { if (!n || c[n - 1] == ' ') continue; x = ' '; } c[n++] = x; }
+    if (n && c[n - 1] == ' ') n--;
+    if (!n) return 0;
+    for (i = 0; i < n; i++) if (is_han(c[i])) h = 1;
+    if (h) { for (i = 0; i < n; i++) if (c[i] != ' ' && c[i] != '?' && c[i] != 0x300A && c[i] != 0x300B) c[k++] = c[i]; n = k; }
+    else {
+        static const char *const ART[] = { "to ", "a ", "an ", "the " }; int a, j;
+        for (a = 0; a < 4; a++) { int l = (int)strlen(ART[a]); for (j = 0; j < l && j < n && c[j] == (uint32_t)ART[a][j]; j++) ; if (j == l) { memmove(c, c + l, sizeof *c * (n - l)); n -= l; break; } }
+    }
+    for (i = 0, k = 0; i < n; i++) k += c[i] > 0xFFFF ? 2 : 1;
+    if (!h && k < 2) return 0;
+    for (i = 0; i < n && o - out < cap - 5; i++) o = u8put(o, c[i]);
+    *o = 0; *han = h; *len16 = k; *ncp = n;
+    return o > out;
+}
+static int tgt_freq(int t) { return t >= 0 ? ENT[t].freq : WRD[-t - 1].f; }
+static int by_key(const void *a, const void *b) { int x = *(const int *)a, y = *(const int *)b, c = strcmp(g_mk[x], g_mk[y]); return c ? c : x - y; }
+static int find_key(const char *k) {               /* the best target written exactly so: lowest penalty, then commonest, then first; -1 if none */
+    int lo = 0, hi = g_nmean, best = -1;
+    while (lo < hi) { int m = (lo + hi) / 2; if (strcmp(g_mk[g_ms[m]], k) < 0) lo = m + 1; else hi = m; }
+    for (; lo < g_nmean && !strcmp(g_mk[g_ms[lo]], k); lo++) {
+        int i = g_ms[lo];
+        if (best < 0 || g_mp[i] < g_mp[best] || (g_mp[i] == g_mp[best] && tgt_freq(g_mt[i]) > tgt_freq(g_mt[best]))) best = i;
+    }
+    return best;
+}
+static int by_hit(const void *a, const void *b) {
+    const Hit *x = a, *y = b; int fx, fy;
+    if (x->r != y->r) return x->r < y->r ? -1 : 1;
+    if ((x->w >= 0) != (y->w >= 0)) return x->w >= 0 ? 1 : -1;
+    fx = x->w >= 0 ? WRD[x->w].f : ENT[x->e].freq; fy = y->w >= 0 ? WRD[y->w].f : ENT[y->e].freq;
+    if (fx != fy) return fy > fx ? 1 : -1;
+    return x->w >= 0 ? x->w - y->w : (int)ENT[x->e].cp - (int)ENT[y->e].cp;
+}
+/* When the whole phrase is not there: the longest pieces that are, from left to right. Word order is left as typed. */
+static int compose(const char *q) {
+    uint32_t c[80]; int n = 0, i = 0, seg = 0; char *o = g_cmp;
+    while (n < 80) { uint32_t x = u8next(&q); if (!x) break; c[n++] = x; }
+    g_cmpN = 0;
+    while (i < n) {
+        int len = n - i < 4 ? n - i : 4, hit = -1, j;
+        for (; len > 0; len--) { char k[24], *e = k; for (j = 0; j < len; j++) e = u8put(e, c[i + j]); *e = 0; hit = find_key(k); if (hit >= 0) break; }
+        if (hit < 0) return 0;
+        if (g_mt[hit] >= 0) { if (g_cmpN < 40) g_cmpCs[g_cmpN++] = g_mt[hit]; }
+        else { const Word *w = &WRD[-g_mt[hit] - 1]; for (j = 0; j < w->ncs && g_cmpN < 40; j++) g_cmpCs[g_cmpN++] = w->cs[j]; }
+        seg++; i += len;
+    }
+    if (seg < 2) return 0;
+    for (i = 0; i < g_cmpN && o - g_cmp < (int)sizeof g_cmp - 5; i++) o = u8put(o, ENT[g_cmpCs[i]].cp);
+    *o = 0; return 1;
+}
+const char *eng_composed(int *n, const int **cs) { if (n) *n = g_cmpN; if (cs) *cs = g_cmpCs; return g_cmp; }
+
+int eng_meaning(const char *query, Hit *out, int max) {
+    char q[400]; int han, n16, ncp, i, n = 0, head = 0; size_t ql;
+    if (!g_nmean || max < 1 || !norm_query(query, q, sizeof q, &han, &n16, &ncp)) return 0;
+    ql = strlen(q);
+    for (i = 0; i < NENT; i++) g_bc[i] = 99;
+    for (i = 0; i < NWORD; i++) g_bw[i] = 99;
+    for (i = 0; i < g_nmean; i++) {
+        const char *k = g_mk[i], *f; double r; int t;
+        if (!strcmp(k, q)) r = 0;
+        else {
+            size_t pos, kl;
+            if (!(f = strstr(k, q))) continue;
+            pos = (size_t)(f - k); kl = pos + ql + strlen(f + ql);
+            if (han) r = pos == 0 || pos + ql == kl ? 1 : 2;
+            else {
+                int a = pos == 0 || !(k[pos - 1] >= 'a' && k[pos - 1] <= 'z'), b = pos + ql == kl || !(k[pos + ql] >= 'a' && k[pos + ql] <= 'z');
+                r = a && b ? 1 : a ? 1.5 : n16 >= 3 ? 2 : 9;
+                if (r > 2) continue;
+            }
+        }
+        r += g_mp[i] / 100.0; t = g_mt[i];
+        if (t >= 0) { if (r < g_bc[t]) { g_bc[t] = r; g_hc[t] = i; } }
+        else if (r < g_bw[-t - 1]) { g_bw[-t - 1] = r; g_hw[-t - 1] = i; }
+    }
+    { static Hit *all; int cnt = 0;
+      if (!all && !(all = malloc(sizeof *all * (NENT + NWORD)))) return 0;
+      for (i = 0; i < NENT; i++) if (g_bc[i] < 99) { all[cnt].e = i; all[cnt].w = -1; all[cnt].r = g_bc[i]; all[cnt].hit = g_mk[g_hc[i]]; cnt++; }
+      for (i = 0; i < NWORD; i++) if (g_bw[i] < 99) { all[cnt].e = WRD[i].cs[0]; all[cnt].w = i; all[cnt].r = g_bw[i]; all[cnt].hit = g_mk[g_hw[i]]; cnt++; }
+      qsort(all, cnt, sizeof *all, by_hit);
+      if (han && ncp > 1 && !(cnt && all[0].r < 1) && compose(q)) { out[0].e = g_cmpCs[0]; out[0].w = -2; out[0].r = .9; out[0].hit = g_cmp; head = 1; }
+      for (n = head, i = 0; i < cnt && n < max && n < 270; i++) out[n++] = all[i];
+    }
+    return n;
+}
+
+static int has_part(int e, int p) { int i; for (i = 0; i < SHP[e].np; i++) if (SHP[e].p[i] == p) return 1; return 0; }
+static int by_part(const void *a, const void *b) {
+    const Cand *x = a, *y = b;
+    if (x->r != y->r) return x->r < y->r ? -1 : 1;
+    if (SHP[x->e].n != SHP[y->e].n) return SHP[x->e].n - SHP[y->e].n;
+    if (ENT[x->e].freq != ENT[y->e].freq) return ENT[y->e].freq - ENT[x->e].freq;
+    return (int)ENT[x->e].cp - (int)ENT[y->e].cp;
+}
+int eng_parts(const int *sel, int nsel, int lo, int hi, Cand *out) {
+    int e, i, j, n = 0;
+    if (!SHP || (!nsel && !lo)) return 0;
+    for (e = 0; e < NENT; e++) {
+        int rad = 0;
+        if (lo && (SHP[e].n < lo || SHP[e].n > hi)) continue;
+        for (i = 0; i < nsel && has_part(e, sel[i]); i++) ;
+        if (i < nsel) continue;
+        for (i = 0; i < SHP[e].nr && !rad; i++) for (j = 0; j < nsel; j++) if (SHP[e].r[i] == sel[j]) { rad = 1; break; }
+        add(out, &n, e, nsel && rad ? 0 : 1, BY_PART);
+    }
+    qsort(out, n, sizeof *out, by_part);
+    return n;
+}
+static int by_pal(const void *a, const void *b) {
+    const PalItem *x = a, *y = b; int nx = PART[x->p].n ? PART[x->p].n : 99, ny = PART[y->p].n ? PART[y->p].n : 99;
+    if (nx != ny) return nx - ny;
+    if (x->u != y->u) return y->u - x->u;
+    return (int)PART[x->p].cp - (int)PART[y->p].cp;
+}
+int eng_palette(const char *typed, int keys, const Cand *res, int nres, const int *sel, int nsel, PalItem *out) {
+    uint32_t t[TYPED_MAX]; int n = 0, i, k, cnt = 0; static int *use;
+    if (!NPART) return 0;
+    if (!use && !(use = malloc(sizeof *use * NPART))) return 0;
+    for (; typed && *typed && n < TYPED_MAX; typed++) { uint32_t m = key_mask((char)(*typed >= 'A' && *typed <= 'Z' ? *typed + 32 : *typed), keys); if (m) t[n++] = m; }
+    if (res) { memset(use, 0, sizeof *use * NPART); for (i = 0; i < nres; i++) for (k = 0; k < SHP[res[i].e].np; k++) use[SHP[res[i].e].p[k]]++; }
+    for (i = 0; i < NPART; i++) {
+        int u = res ? use[i] : PART[i].use;
+        if (!u) continue;
+        for (k = 0; k < nsel && sel[k] != i; k++) ;
+        if (k < nsel) continue;
+        if (n) { if (PART[i].n < n) continue; for (k = 0; k < n && (t[k] >> (PART[i].code[k] - 'A') & 1); k++) ; if (k < n) continue; }
+        out[cnt].p = i; out[cnt].u = u; cnt++;
+    }
+    qsort(out, cnt, sizeof *out, by_pal);
+    return cnt;
+}
+int eng_index(uint32_t cp) { return cp >= g_cpMin && cp <= g_cpMax ? g_byCp[cp - g_cpMin] : -1; }
+int eng_part_index(uint32_t cp) { int i; for (i = 0; i < NPART; i++) if (PART[i].cp == cp) return i; return -1; }
+
+static int ints(const char *s, uint16_t *o, int cap) { int n = 0; while (*s && n < cap) { o[n++] = (uint16_t)strtol(s, (char **)&s, 10); while (*s == ' ') s++; } return n; }
+/* `d` ends in a 0 byte and is cut up in place; it stays in use. Without it only the lookup window is missing. */
+int eng_look_init(char *d, size_t len) {
+    char *p = d, *end = d + len; int sec = 0, left = 0, ie = 0, ii = 0, ip = 0, iw = 0, im = 0; uint16_t *pool, tmp[64];
+    size_t i, nl = 0;
+    for (i = 0; i < len; i++) if (d[i] == '\n') nl++;
+    SHP = calloc(NENT + 1, sizeof *SHP); pool = malloc(sizeof *pool * (NENT * 24 + 16));
+    if (!SHP || !pool) return 0;
+    while (p < end) {
+        char *v[12] = { 0 }, *line = p; int f = 0;
+        v[0] = p;
+        while (p < end && *p != '\n') { if (*p == '\t' && f < 11) { *p = 0; v[++f] = p + 1; } p++; }
+        if (p < end) *p++ = 0;
+        if (line[0] == '#' && !left) {
+            int n = v[1] ? atoi(v[1]) : 0; left = n;
+            if (!strcmp(line, "#ent")) { sec = 1; if (n != NENT) return 0; }
+            else if (!strcmp(line, "#info")) { sec = 2; NINFO = n; if (!(INFO = calloc(n + 1, sizeof *INFO))) return 0; }
+            else if (!strcmp(line, "#part")) { sec = 3; NPART = n; if (!(PART = calloc(n + 1, sizeof *PART))) return 0; }
+            else if (!strcmp(line, "#word")) { sec = 4; NWORD = n; if (!(WRD = calloc(n + 1, sizeof *WRD))) return 0; }
+            else if (!strcmp(line, "#mean")) { sec = 5; g_nmean = n; g_mk = malloc(sizeof *g_mk * (n + 1)); g_mt = malloc(sizeof *g_mt * (n + 1)); g_mp = malloc(n + 1); g_ms = malloc(sizeof *g_ms * (n + 1)); if (!g_mk || !g_mt || !g_mp || !g_ms) return 0; }
+            else if (!strcmp(line, "#fold")) sec = 6;
+            else sec = 0;
+            continue;
+        }
+        if (!left) continue;
+        left--;
+        for (i = f + 1; i < 12; i++) v[i] = (char *)"";
+        switch (sec) {
+        case 1: { Shape *s = &SHP[ie++]; int n;
+            s->n = atoi(v[0]); n = ints(v[1], tmp, 8); s->r = pool; s->nr = n; memcpy(pool, tmp, sizeof *pool * n); pool += n;
+            n = ints(v[2], tmp, 24); s->p = pool; s->np = n; memcpy(pool, tmp, sizeof *pool * n); pool += n;
+            s->ids = v[3]; s->lf = v[4]; s->wzh = v[5]; s->wen = v[6]; s->wja = v[7]; s->info = -1; break; }
+        case 2: { Info *x = &INFO[ii]; int k; x->e = atoi(v[0]); for (k = 0; k < 11; k++) x->f[k] = v[k + 1]; if (x->e >= 0 && x->e < NENT) { if (SHP[x->e].info < 0) SHP[x->e].info = ii; SHP[x->e].ninfo++; } ii++; break; }
+        case 3: { Part *x = &PART[ip++]; x->cp = (uint32_t)strtoul(v[0], NULL, 16); x->gid = (uint16_t)atoi(v[1]); x->code = v[2]; x->n = (int)strlen(v[2]); x->use = atoi(v[3]); break; }
+        case 4: { Word *w = &WRD[iw++]; w->t = v[0]; w->zh = v[1]; w->en = v[2]; w->f = atoi(v[3]); w->ncs = ints(v[4], tmp, 10); { int k; for (k = 0; k < w->ncs; k++) w->cs[k] = tmp[k]; } break; }
+        case 5: g_mk[im] = v[0]; g_mt[im] = atoi(v[1]); g_mp[im] = (unsigned char)atoi(v[2]); g_ms[im] = im; im++; break;
+        case 6: { const char *s = v[0]; int n = 0; size_t cap = strlen(s) / 3 + 2; g_fold = malloc(sizeof *g_fold * cap * 2); if (!g_fold) return 0;
+            for (;;) { uint32_t a = u8next(&s), b; if (!a) break; b = u8next(&s); if (!b) break; g_fold[2 * n] = a; g_fold[2 * n + 1] = b; n++; } g_nfold = n; break; }
+        }
+    }
+    if (ie != NENT || im != g_nmean || iw != NWORD || ip != NPART) return 0;
+    qsort(g_ms, g_nmean, sizeof *g_ms, by_key);
+    g_bc = malloc(sizeof *g_bc * (NENT + 1)); g_hc = malloc(sizeof *g_hc * (NENT + 1)); g_bw = malloc(sizeof *g_bw * (NWORD + 1)); g_hw = malloc(sizeof *g_hw * (NWORD + 1));
+    (void)nl;
+    return g_bc && g_hc && g_bw && g_hw;
+}

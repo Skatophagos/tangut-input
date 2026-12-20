@@ -3,11 +3,11 @@ ManifestDPIAware true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "Sections.nsh"
-!define VER "1.0.0"
+!define VER "1.1.0"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\TangutIME"
 !define RUNKEY "Software\Microsoft\Windows\CurrentVersion\Run"
 Name "$(S_NAME)"
-OutFile "..\dist\TangutIME-Setup-1.0.exe"
+OutFile "..\dist\TangutIME-Setup-1.1.exe"
 InstallDir "$LOCALAPPDATA\Programs\TangutIME"
 RequestExecutionLevel user          ; installs for the current user only, no administrator password
 SetCompressor /SOLID lzma
@@ -125,7 +125,7 @@ Section "$(S_MAIN)" SEC_MAIN
   WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${UNKEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
   WriteRegStr HKCU "${UNKEY}" "InstallLocation" "$INSTDIR"
-  WriteRegDWORD HKCU "${UNKEY}" "EstimatedSize" 8100
+  WriteRegDWORD HKCU "${UNKEY}" "EstimatedSize" 11400
   WriteRegDWORD HKCU "${UNKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNKEY}" "NoRepair" 1
 SectionEnd

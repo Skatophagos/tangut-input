@@ -13,7 +13,7 @@ The MIT licence in `LICENSE` covers the code and the handwriting model of this r
 | Noto Serif Tangut | `src/NotoSerifTangut.woff2`, `windows/fonts/` | [notofonts/tangut](https://github.com/notofonts/tangut) | SIL OFL 1.1, see `src/OFL.txt` and `windows/fonts/OFL.txt` |
 | Two handwriting samples, in the pictures | `tangut-input-card.png`, `windows/panel-en.png` | Tangut strokes, in [mkpoli/tangut-input](https://github.com/mkpoli/tangut-input) | CC BY 4.0 |
 
-`index.html` contains all of these except the handwriting samples. The Windows program (1.0) and its installer contain the codes, the glosses, the frequencies and the font.
+`index.html`, the Windows program (1.1) and its installer contain all of these except the handwriting samples and `rime/`. The installer puts `LICENSE` and this file next to the program.
 
 Changes made to the tangutdata codes are listed in the README under *Data*. `src/parts.tsv` (the strokes of each component) is this repository's own: it is worked out from the stroke codes and structures in `src/data.tsv`.
 

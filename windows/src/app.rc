@@ -4,6 +4,7 @@ IDI_ON  ICON "../build/on.ico"
 IDI_OFF ICON "../build/off.ico"
 IDR_DATA  RCDATA "../build/data.bin"
 IDR_MODEL RCDATA "../build/model.bin"
+IDR_LOOK  RCDATA "../build/look.bin"
 1 RT_MANIFEST "app.manifest"
 1 VERSIONINFO
 FILEVERSION VER_NUM

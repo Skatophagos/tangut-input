@@ -34,12 +34,13 @@
 #define RUN_NAME    L"TangutIME"
 #define MAGIC       ((ULONG_PTR)0x54676E74)      /* marks our own keystrokes */
 
-enum { WM_TP_TRAY = WM_APP + 1, WM_TP_SHOW, WM_TP_PICK, WM_TP_REFRESH, WM_TP_QUIT = WM_APP + 9, WM_TP_SET, WM_TP_REHOOK };   /* WM_TP_SET: wParam 0 = way of typing, 1 = stroke keys; lParam = which (used by the tests) */
-enum { ID_SEG = 100, ID_CHANGE, ID_MODE, ID_KEYS, ID_FONT, ID_AUTORUN, IDM_TOGGLE = 200, IDM_SHOW, IDM_AUTORUN, IDM_EXIT };
+enum { WM_TP_TRAY = WM_APP + 1, WM_TP_SHOW, WM_TP_PICK, WM_TP_REFRESH, WM_TP_QUIT = WM_APP + 9, WM_TP_SET, WM_TP_REHOOK };   /* WM_TP_SET: wParam 0 = way of typing, 1 = stroke keys, 2 = open the lookup window; lParam = which (used by the tests) */
+enum { ID_SEG = 100, ID_CHANGE, ID_MODE, ID_KEYS, ID_FONT, ID_AUTORUN, ID_LOOK, IDM_TOGGLE = 200, IDM_SHOW, IDM_AUTORUN, IDM_EXIT, IDM_LOOK };
 enum { M_ALL, M_CJ, M_DRAW, NMODE };
 
 static HINSTANCE g_inst;
 static HWND g_main, g_panel, g_seg, g_segMode, g_segKeys, g_change, g_fontBtn, g_auto, g_toast, g_lastFocus;
+static HWND g_look, g_lookBtn, g_lkTarget;        /* the lookup window, the button that opens it, and the window it types into */
 static HICON g_icOn, g_icOff;
 static HFONT g_fTitle, g_fBody, g_fBold, g_fToast, g_fKey, g_fKeyB, g_fSmall, g_fSmallL, g_fTiny, g_fKeyC, g_fTab[NLANG];
 static HFONT g_fTitleL, g_fBodyL, g_fBoldL;           /* the same sizes in Segoe UI, for letters the Chinese fonts lack */
@@ -695,7 +696,7 @@ static void fonts(void) {
     refont(&g_fKeyB,  120, FW_BOLD, L"Segoe UI");
     for (i = 0; i < NLANG; i++) refont(&g_fTab[i], 95, FW_NORMAL, UI_FACE[i]);
     SendMessageW(g_auto, WM_SETFONT, (WPARAM)g_fBody, TRUE); SendMessageW(g_change, WM_SETFONT, (WPARAM)g_fBody, TRUE);
-    SendMessageW(g_fontBtn, WM_SETFONT, (WPARAM)g_fBody, TRUE);
+    SendMessageW(g_fontBtn, WM_SETFONT, (WPARAM)g_fBody, TRUE); SendMessageW(g_lookBtn, WM_SETFONT, (WPARAM)g_fBody, TRUE);
     icons_forget();
     for (i = 0; i < (int)ARRAYSIZE(g_gf); i++) if (g_gf[i].f) { DeleteObject(g_gf[i].f); g_gf[i].f = NULL; g_gf[i].used = 0; }
 }
@@ -755,6 +756,18 @@ static void toggle(const wchar_t *exe) {
     panel_sync();
 }
 
+/* A window the lookup window may type into: a visible top-level window of another program, not the desktop or the taskbar.
+   The window that comes with a foreground event is not always the one in front (in Wine it can be the desktop). */
+static HWND typable(HWND w) {
+    static const wchar_t *const NO[] = { L"#32769", L"#32768", L"Progman", L"WorkerW", L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd",
+                                         L"NotifyIconOverflowWindow", L"TopLevelWindowForOverflowXamlIsland", L"Windows.UI.Core.CoreWindow" };
+    wchar_t cls[80] = L""; DWORD pid = 0; size_t i;
+    if (!w || !(w = GetAncestor(w, GA_ROOT)) || w == GetDesktopWindow() || !IsWindowVisible(w)) return NULL;
+    GetWindowThreadProcessId(w, &pid); if (pid == GetCurrentProcessId()) return NULL;
+    GetClassNameW(w, cls, 80);
+    for (i = 0; i < ARRAYSIZE(NO); i++) if (!wcscmp(cls, NO[i])) return NULL;
+    return w;
+}
 static void note_foreground(HWND w) {
     wchar_t cls[80] = L"", exe[MAX_PATH];
     if (!w) return;
@@ -762,6 +775,7 @@ static void note_foreground(HWND w) {
     if (!wcscmp(cls, L"Shell_TrayWnd") || !wcscmp(cls, L"NotifyIconOverflowWindow") || !wcscmp(cls, L"Shell_SecondaryTrayWnd")
         || !wcscmp(cls, L"TopLevelWindowForOverflowXamlIsland") || !wcscmp(cls, L"#32768")) return;
     exe_of(w, exe);
+    { HWND t = typable(GetForegroundWindow()); if (!t) t = typable(w); if (t) g_lkTarget = t; }
     if (exe[0] && wcscmp(exe, g_lastApp)) { wcscpy(g_lastApp, exe); tray(NIM_MODIFY, NULL); }
     if (w != g_fgSeen) { g_fgSeen = w; EnterCriticalSection(&g_st); clear_comp(); LeaveCriticalSection(&g_st); }   /* another window: start afresh */
     panel_sync();
@@ -789,6 +803,7 @@ static void tray_menu(void) {
         AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     }
     AppendMenuW(m, MF_STRING, IDM_SHOW, T(T_MENU_OPEN));
+    AppendMenuW(m, MF_STRING, IDM_LOOK, T(T_LK_OPEN));
     AppendMenuW(m, MF_STRING | (autorun_get() ? MF_CHECKED : 0), IDM_AUTORUN, T(T_AUTORUN));
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, IDM_EXIT, T(T_MENU_EXIT));
@@ -1183,7 +1198,7 @@ static void set_keys(int v) {
 #define PAD   24
 #define HKY   68                                   /* shortcut row */
 #define HKH   30
-#define FOOT  (12 + 32 + 20)                       /* gap, buttons, margin */
+#define FOOT  (12 + 32 + 10 + 32 + 20)             /* gap, the lookup button, gap, buttons, margin */
 typedef struct { int boxX, boxW, paraY, paraH, onY, d1, modeY, keysY, lblW, helpY, helpH, d2, noteY, noteH; } Places;
 static Places L;
 
@@ -1210,6 +1225,8 @@ static int para(HDC dc, HFONT f, HFONT fl, int x, int y, int w, const wchar_t *t
     }
     return y - top;
 }
+
+#include "look.c"
 
 /* Positions for a client area `cw` wide; returns the smallest sensible client height. */
 static int measure(int cw) {
@@ -1240,13 +1257,14 @@ static int measure(int cw) {
 
 static int g_haveFont;                            /* Noto Serif Tangut is installed in Windows */
 static void layout(void) {
-    RECT r; int bw, fw; HDC dc;
+    RECT r; int bw, fw, lw; HDC dc;
     GetClientRect(g_main, &r);
     if (r.right < S(300)) return;
     measure(r.right);
     dc = GetDC(g_main);
     bw = imax(text_w(dc, g_fBody, T(T_CHANGE)), text_w(dc, g_fBody, T(T_CANCEL))) + S(32);
     fw = imax(text_w(dc, g_fBody, T(T_FONT_BTN)), text_w(dc, g_fBody, T(T_FONT_DONE))) + S(36);
+    lw = text_w(dc, g_fBody, T(T_LK_OPEN)) + S(36);
     ReleaseDC(g_main, dc);
     MoveWindow(g_seg, r.right - S(PAD) - g_sLang.x[NLANG], S(21), g_sLang.x[NLANG], S(28), TRUE);
     MoveWindow(g_change, L.boxX + L.boxW + S(8), S(HKY), bw, S(HKH), TRUE);
@@ -1254,6 +1272,7 @@ static void layout(void) {
     MoveWindow(g_segKeys, S(PAD) + L.lblW, L.keysY, g_sKeys.x[NKEYS], S(30), TRUE);
     MoveWindow(g_fontBtn, r.right - S(PAD) - fw, r.bottom - S(20 + 32), fw, S(32), TRUE);
     MoveWindow(g_auto, S(PAD), r.bottom - S(20 + 28), S(260), S(24), TRUE);
+    MoveWindow(g_lookBtn, S(PAD), r.bottom - S(20 + 32 + 10 + 32), lw, S(32), TRUE);
     InvalidateRect(g_main, NULL, TRUE); InvalidateRect(g_seg, NULL, TRUE); InvalidateRect(g_segMode, NULL, TRUE); InvalidateRect(g_segKeys, NULL, TRUE);
 }
 
@@ -1352,9 +1371,9 @@ static void set_lang(int l, int save) {
     g_lang = l;
     if (save) reg_set(L"Lang", l);
     SetWindowTextW(g_main, T(T_TITLE)); SetWindowTextW(g_change, T(T_CHANGE));
-    SetWindowTextW(g_fontBtn, T(g_haveFont ? T_FONT_DONE : T_FONT_BTN)); EnableWindow(g_fontBtn, !g_haveFont); SetWindowTextW(g_auto, T(T_AUTORUN));
+    SetWindowTextW(g_fontBtn, T(g_haveFont ? T_FONT_DONE : T_FONT_BTN)); EnableWindow(g_fontBtn, !g_haveFont); SetWindowTextW(g_auto, T(T_AUTORUN)); SetWindowTextW(g_lookBtn, T(T_LK_OPEN));
     SetWindowTextW(g_seg, LANG_TAB[l]);
-    fonts(); layout();
+    fonts(); layout(); lk_lang();
     if (IsWindowVisible(g_main) && !IsIconic(g_main) && !IsZoomed(g_main)) {   /* more room if the wording needs it */
         RECT w, c, wa; int more;
         GetWindowRect(g_main, &w); GetClientRect(g_main, &c); SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
@@ -1403,7 +1422,7 @@ static LRESULT CALLBACK main_proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         i->ptMinTrackSize.y = min(r.bottom - r.top, wa.bottom - wa.top);
         return 0; }
     case WM_DPICHANGED: {
-        RECT *r = (RECT *)lp; g_dpi = HIWORD(wp); fonts();
+        RECT *r = (RECT *)lp; g_dpi = HIWORD(wp); fonts(); lk_lang();
         SetWindowPos(w, NULL, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE); layout(); return 0; }
     case WM_PAINT: { PAINTSTRUCT ps; RECT r; HDC dc = BeginPaint(w, &ps); GetClientRect(w, &r); paint(dc, r); EndPaint(w, &ps); return 0; }
     case WM_CTLCOLORSTATIC: SetBkColor((HDC)wp, RGB(255, 255, 255)); return (LRESULT)GetStockObject(WHITE_BRUSH);
@@ -1433,10 +1452,17 @@ static LRESULT CALLBACK main_proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         case ID_AUTORUN: case IDM_AUTORUN: autorun_set(!autorun_get()); return 0;
         case IDM_TOGGLE: toggle(g_lastApp); return 0;
         case IDM_SHOW: show_main(); return 0;
+        case ID_LOOK: case IDM_LOOK: look_show(); return 0;
         case IDM_EXIT: finish(); return 0;
         }
         break;
     case WM_FONTCHANGE: font_state(); return 0;
+    case WM_TIMER:
+        if (wp == 7) {                                             /* the lookup window types into the last program in front */
+            HWND t = typable(GetForegroundWindow());
+            if (t && t != g_lkTarget) { g_lkTarget = t; if (g_look && IsWindowVisible(g_look)) InvalidateRect(g_look, NULL, FALSE); }
+            return 0; }
+        break;
     case WM_TP_TRAY:
         if (lp == WM_LBUTTONUP || lp == NIN_BALLOONUSERCLICK) show_main();
         else if (lp == WM_RBUTTONUP) tray_menu();
@@ -1444,7 +1470,7 @@ static LRESULT CALLBACK main_proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     case WM_TP_SHOW: if (g_done) return 0; show_main(); return 1;
     case WM_TP_PICK: cap_pick((UINT)wp, (UINT)lp); return 0;
     case WM_TP_QUIT: finish(); return 0;
-    case WM_TP_SET: if (wp == 0) set_mode((int)lp); else if (wp == 1) set_keys((int)lp); return 0;
+    case WM_TP_SET: if (wp == 0) set_mode((int)lp); else if (wp == 1) set_keys((int)lp); else if (wp == 2) look_show(); return 0;
     case WM_POWERBROADCAST: if (wp == PBT_APMRESUMEAUTOMATIC) PostThreadMessageW(g_hookTid, WM_TP_REHOOK, 0, 0); return TRUE;
     case WM_CLOSE: {
         DWORD v = 0;
@@ -1468,6 +1494,8 @@ static int load_tables(void) {
     memcpy(d, LockResource(LoadResource(g_inst, a)), n); d[n] = 0;
     if (!eng_init(d, n, LockResource(LoadResource(g_inst, b)), SizeofResource(g_inst, b))) return 0;
     if (!(g_cand = malloc(sizeof *g_cand * NENT * 3))) return 0;
+    a = FindResourceW(g_inst, MAKEINTRESOURCEW(IDR_LOOK), (LPCWSTR)RT_RCDATA);                 /* without it only the lookup window is missing */
+    if (a && (n = SizeofResource(g_inst, a)) != 0 && (d = malloc(n + 1)) != NULL) { memcpy(d, LockResource(LoadResource(g_inst, a)), n); d[n] = 0; if (!eng_look_init(d, n)) SHP = NULL; }
     clear_comp();
     return 1;
 }
@@ -1511,6 +1539,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     RegisterClassExW(&c);
     c.lpfnWndProc = seg_proc; c.lpszClassName = SEG_CLASS; c.hCursor = LoadCursorW(NULL, IDC_HAND);
     RegisterClassExW(&c);
+    c.lpfnWndProc = look_proc; c.lpszClassName = LOOK_CLASS; c.hCursor = LoadCursorW(NULL, IDC_ARROW); c.style = CS_DBLCLKS;
+    RegisterClassExW(&c);
 
     g_main = CreateWindowExW(0, APP_CLASS, T(T_TITLE), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT, S(620), S(640), NULL, NULL, inst, NULL);
     ImmAssociateContext(g_main, NULL);                            /* no input method while choosing a shortcut */
@@ -1521,6 +1551,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     g_segKeys = child(SEG_CLASS, 0, 0, ID_KEYS);   SetWindowLongPtrW(g_segKeys, GWLP_USERDATA, (LONG_PTR)&g_sKeys);
     g_auto    = child(L"BUTTON", 0, BS_CHECKBOX, ID_AUTORUN);
     g_fontBtn = child(L"BUTTON", 0, 0, ID_FONT);
+    g_lookBtn = child(L"BUTTON", 0, 0, ID_LOOK);
     Button_SetCheck(g_auto, autorun_get() ? BST_CHECKED : BST_UNCHECKED);
     hk_register();
     set_lang(g_lang, 0);
@@ -1544,11 +1575,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     th = CreateThread(NULL, 0, hook_thread, ev, 0, &g_hookTid);
     WaitForSingleObject(ev, 3000);
 
+    SetTimer(g_main, 7, 300, NULL);
     if (!wcsstr(cmd, L"/tray")) show_main();
     while (!g_done && GetMessageW(&m, NULL, 0, 0) > 0) {
         if (cap_key(&m)) continue;
+        if (look_key(&m) || (g_look && IsDialogMessageW(g_look, &m))) continue;
         if (m.hwnd == g_panel || !IsDialogMessageW(g_main, &m)) { TranslateMessage(&m); DispatchMessageW(&m); }
     }
+    if (g_look && IsWindow(g_look)) DestroyWindow(g_look);
     if (IsWindow(g_panel)) DestroyWindow(g_panel);
     if (IsWindow(g_main)) DestroyWindow(g_main);
     PostThreadMessageW(g_hookTid, WM_QUIT, 0, 0); WaitForSingleObject(th, 1000);

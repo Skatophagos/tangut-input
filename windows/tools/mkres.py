@@ -1,5 +1,6 @@
 """Turns the web version's files into what the program carries inside it (all written to build/):
-data.bin (the character table), model.bin (the handwriting network), fontinfo.h (measurements of the font).
+data.bin (the character table), look.bin (glosses, readings, words and components for the lookup window; run tools/mklook.mjs first),
+model.bin (the handwriting network), fontinfo.h (measurements of the font).
 Needs: pip install fonttools"""
 import json, os, re, struct
 from fontTools.ttLib import TTFont
@@ -17,5 +18,13 @@ open('build/data.bin', 'wb').write(('\n'.join(rows) + '\n').encode('utf8'))
 m = open('../src/model.bin', 'rb').read(); n = struct.unpack('<I', m[:4])[0]; h = json.loads(m[4:4 + n])
 open('build/model.bin', 'wb').write(struct.pack('<II', len(h['layers']), len(h['codes'])) + b''.join(struct.pack('<III', l['in'], l['out'], l['size']) for l in h['layers'])
                                     + struct.pack(f"<{len(h['codes'])}I", *h['codes']) + m[4 + n:])
+# the lookup window's tables (made by tools/mklook.mjs): each component also gets its glyph number
+out = []; sec = ''
+for l in open('build/look.txt', encoding='utf8').read().split('\n'):
+    if l.startswith('#'): sec = l.split('\t')[0]
+    elif sec == '#part' and l:
+        cp, code, use = l.split('\t'); c = int(cp, 16); l = '\t'.join([cp, str(font.getGlyphID(cmap[c]) if c in cmap else 0), code, use])
+    out.append(l)
+open('build/look.bin', 'wb').write('\n'.join(out).encode('utf8'))
 open('build/fontinfo.h', 'w').write(f"#define FONT_UPM {font['head'].unitsPerEm}\n#define FONT_YMIN ({int(y0)})\n#define FONT_YMAX {int(y1)}\n")
 print(len(rows), 'characters,', sum(r.split('\t')[6] != '0' for r in rows), 'with a glyph;', [(l['in'], l['out'], l['size']) for l in h['layers']])

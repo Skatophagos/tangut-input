@@ -2,7 +2,7 @@
 code points, Cangjie and handwriting, the keys that must not confuse it, speed, what is remembered. See common.py."""
 import random, sys
 from common import *
-INSTALLER = os.path.abspath(ROOT + '/dist/TangutIME-Setup-1.0.exe'); DIR = r'C:\users\root\AppData\Local\Programs\TangutIME'
+INSTALLER = os.path.abspath(ROOT + '/dist/TangutIME-Setup-1.1.exe'); DIR = r'C:\users\root\AppData\Local\Programs\TangutIME'
 quit_(); w('reg', 'delete', r'HKCU\Software\TangutIME', '/f'); subprocess.run(['pkill', '-f', APPS + '/']); time.sleep(1)
 w(INSTALLER, '/S'); time.sleep(5)
 check('installed', 'TangutIME.exe' in w('cmd', '/c', 'dir', DIR), True)

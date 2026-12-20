@@ -1,6 +1,6 @@
 """Installing over a running copy, and removing."""
 from common import *
-INSTALLER = os.path.abspath(ROOT + '/dist/TangutIME-Setup-1.0.exe'); DIR = r'C:\users\root\AppData\Local\Programs\TangutIME'
+INSTALLER = os.path.abspath(ROOT + '/dist/TangutIME-Setup-1.1.exe'); DIR = r'C:\users\root\AppData\Local\Programs\TangutIME'
 quit_(); w('reg', 'delete', r'HKCU\Software\TangutIME', '/f'); subprocess.run(['pkill', '-f', APPS + '/']); time.sleep(1)
 w(INSTALLER, '/S'); time.sleep(4); launch('/tray'); check('running after the first install', running(), 1)
 start('winword.exe', 'WORDT'); act('WORDT'); key('ctrl+alt+g'); king = '𗀀'; check('types', typed('WORDT', 'hehsem '), king)
